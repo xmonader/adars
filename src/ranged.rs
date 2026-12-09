@@ -9,8 +9,8 @@ use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
-use crate::distinct::{ClosedAdd, ClosedMul, ClosedNeg};
 use crate::Discrete;
+use crate::distinct::{ClosedAdd, ClosedMul, ClosedNeg};
 
 /// A failed range check in an operator: Ada's `Constraint_Error`.
 #[track_caller]
@@ -35,7 +35,11 @@ pub struct RangeError {
 
 impl fmt::Display for RangeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "value {} not in range {} ..= {}", self.value, self.min, self.max)
+        write!(
+            f,
+            "value {} not in range {} ..= {}",
+            self.value, self.min, self.max
+        )
     }
 }
 

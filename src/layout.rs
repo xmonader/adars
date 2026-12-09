@@ -101,12 +101,20 @@ pub const fn bits_for_range(min: i64, max: i64) -> u32 {
         return bits_for(max as u64);
     }
     let neg = bits_for(!min as u64) + 1; // -min - 1, plus a sign bit
-    let pos = if max >= 0 { bits_for(max as u64) + 1 } else { 1 };
+    let pos = if max >= 0 {
+        bits_for(max as u64) + 1
+    } else {
+        1
+    };
     if neg > pos { neg } else { pos }
 }
 
 const fn mask(bits: u32) -> u64 {
-    if bits >= 64 { u64::MAX } else { (1u64 << bits) - 1 }
+    if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    }
 }
 
 /// Sign-extend the low `bits` bits of `raw`.
@@ -131,7 +139,11 @@ pub struct LayoutError {
 
 impl fmt::Display for LayoutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid bits {:#x} for field `{}` of `{}`", self.raw, self.field, self.record)
+        write!(
+            f,
+            "invalid bits {:#x} for field `{}` of `{}`",
+            self.raw, self.field, self.record
+        )
     }
 }
 

@@ -23,7 +23,11 @@ impl<T: fmt::Debug> fmt::Debug for PredicateError<T> {
 
 impl<T: fmt::Debug> fmt::Display for PredicateError<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} fails the predicate of subtype {}", self.value, self.subtype)
+        write!(
+            f,
+            "{:?} fails the predicate of subtype {}",
+            self.value, self.subtype
+        )
     }
 }
 

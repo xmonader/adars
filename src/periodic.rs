@@ -64,16 +64,31 @@ pub struct Periodic {
     overruns: u64,
 }
 
+const OVERFLOW: &str = "the next release time of this periodic schedule overflows";
+
 impl Periodic {
     /// Releases every `period`, the first one `period` from now.
+    ///
+    /// # Panics
+    ///
+    /// If `period` is zero, or so long that the release time overflows.
     pub fn new(period: Duration) -> Self {
-        Self::starting_at(Instant::now() + period, period)
+        let first = Instant::now().checked_add(period).expect(OVERFLOW);
+        Self::starting_at(first, period)
     }
 
     /// Releases every `period`, the first one at `first`.
     pub fn starting_at(first: Instant, period: Duration) -> Self {
-        assert!(!period.is_zero(), "a periodic schedule needs a non-zero period");
-        Periodic { period, next: first, index: 0, overruns: 0 }
+        assert!(
+            !period.is_zero(),
+            "a periodic schedule needs a non-zero period"
+        );
+        Periodic {
+            period,
+            next: first,
+            index: 0,
+            overruns: 0,
+        }
     }
 
     /// Wait for the next release.
@@ -84,9 +99,13 @@ impl Periodic {
         if late_by >= self.period {
             self.overruns += 1;
         }
-        let tick = Tick { index: self.index, release, late_by };
+        let tick = Tick {
+            index: self.index,
+            release,
+            late_by,
+        };
         self.index += 1;
-        self.next += self.period;
+        self.next = self.next.checked_add(self.period).expect(OVERFLOW);
         tick
     }
 

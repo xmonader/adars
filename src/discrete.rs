@@ -187,7 +187,10 @@ impl<A: Discrete, B: Discrete> Discrete for (A, B) {
         if index >= Self::COUNT {
             return None;
         }
-        Some((A::from_index(index / B::COUNT)?, B::from_index(index % B::COUNT)?))
+        Some((
+            A::from_index(index / B::COUNT)?,
+            B::from_index(index % B::COUNT)?,
+        ))
     }
 }
 

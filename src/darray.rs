@@ -33,7 +33,9 @@ impl<I: Discrete, T, const N: usize> DArray<I, T, N> {
     pub fn from_fn(mut f: impl FnMut(I) -> T) -> Self {
         let () = Self::CHECK;
         Self {
-            data: core::array::from_fn(|i| f(I::from_index(i).expect("Discrete::from_index broke its contract"))),
+            data: core::array::from_fn(|i| {
+                f(I::from_index(i).expect("Discrete::from_index broke its contract"))
+            }),
             _index: PhantomData,
         }
     }
