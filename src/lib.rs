@@ -70,7 +70,8 @@ pub use adars_derive::distinct;
 #[cfg(feature = "derive")]
 pub use adars_derive::layout;
 
-/// Support code for the macros. Not public API.
+/// Support code for the macros. Not public API: exempt from semantic
+/// versioning, like every `#[doc(hidden)]` item in this crate.
 #[doc(hidden)]
 pub mod __private {
     /// Runs a function body wrapped by `#[post]`. Taking `FnOnce` lets the

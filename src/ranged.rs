@@ -25,7 +25,8 @@ fn constraint<T>(r: Result<T, RangeError>) -> T {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RangeError {
     /// The offending value. Computed in `i128`, so arithmetic that overflowed
-    /// the base type is still reported exactly.
+    /// the base type is still reported exactly, except a 64-bit product
+    /// beyond the `i128` range, which saturates at `i128::MAX` / `i128::MIN`.
     pub value: i128,
     /// Lower bound of the range.
     pub min: i128,

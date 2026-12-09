@@ -577,6 +577,8 @@ impl<'a, S: 'a> Select<'a, S> {
     /// # Panics
     ///
     /// With Ada's `Program_Error` if every alternative is closed and there is no `or_else` or delay. A panic in the accepted body propagates here and to the caller.
+    /// With `Tasking_Error` if the entries' `Hub` was dropped while this
+    /// select waits.
     pub fn run(mut self) -> Selected {
         let state: &mut S = match &mut self.state {
             StateRef::Borrowed(s) => s,
@@ -616,6 +618,12 @@ impl<'a, S: 'a> Select<'a, S> {
                     return Selected::Accepted(i);
                 }
             }
+            // The Hub is gone (dropped somewhere other than this server):
+            // no call can arrive any more. Ada raises Tasking_Error.
+            assert!(
+                !st.closed,
+                "select on entries whose Hub was dropped: the task is terminated (Tasking_Error)"
+            );
             let deadline = match self.fallback {
                 Fallback::Else => return Selected::Else,
                 Fallback::Until(d) if Instant::now() >= d => return Selected::TimedOut,

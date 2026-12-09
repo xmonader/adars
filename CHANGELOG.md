@@ -26,3 +26,12 @@ First release.
   `Hub`, `Entry`, `Select` (guards, else, delay); `Periodic` and
   `delay_until`.
 - Kani proof harnesses for the arithmetic, encodings and contracts.
+
+### Quality
+
+- `scripts/check.sh` gate: rustfmt, clippy (`-D warnings`, with
+  `must_use` and `# Errors` / `# Panics` doc lints), tests with contracts on
+  and compiled out, `no_std` builds, docs, MSRV 1.86; `--miri` and `--kani`.
+- Randomized property and stress tests (seed with `ADARS_PROP_SEED`), a
+  regression test for every bug found in two independent reviews, and
+  compile-time checks of the public types' auto traits.

@@ -500,3 +500,20 @@ fn skip_missed_is_fast_and_total() {
     let mut far = Periodic::starting_at(Instant::now(), Duration::MAX);
     assert_eq!(far.skip_missed(), 0);
 }
+
+/// A server whose Hub is dropped elsewhere must not block forever.
+#[test]
+fn select_after_hub_drop_is_tasking_error() {
+    let hub = Hub::new();
+    let e = hub.entry::<(), ()>();
+    let server = thread::spawn(move || e.accept(|()| ()));
+    thread::sleep(Duration::from_millis(20));
+    drop(hub);
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || tx.send(server.join().is_err()).unwrap());
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(5)),
+        Ok(true),
+        "the server hung or returned"
+    );
+}
