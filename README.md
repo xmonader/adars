@@ -13,6 +13,7 @@ for `Protected`.
 | `array (Row, Col) of Cell`            | `DArray<(Row, Col), Cell, N>`          |
 | `with Dynamic_Predicate => ...`       | `subtype! { ... where \|v\| ... }`     |
 | `protected` with `entry ... when ...` | `Protected<T>`                         |
+| `type Hour is mod 24;`                | `type Hour = ModU8<24>;`               |
 | `with Pre`, `Post`, `X'Old`           | `#[pre(..)]`, `#[post(..)]`, `old(..)` |
 | `with Type_Invariant`                 | `#[invariant(..)]` on an `impl` block  |
 
@@ -36,6 +37,26 @@ assert!(p.checked_add(200).is_err());  // computed in i128, never overflows
 let wide: RangedU8<0, 255> = p.widen();          // infallible, compile-time checked
 let narrow = wide.convert::<0, 50>().unwrap();   // checked at run time
 assert_eq!(narrow, 40);
+```
+
+## Modular types
+
+Ada's modular types take any modulus, not only powers of two. Arithmetic
+stays inside the type and wraps around.
+
+```rust
+use adars::ModU8;
+
+type Hour = ModU8<24>;
+let late = Hour::lit::<22>();
+assert_eq!(late + Hour::lit::<5>(), 3);
+assert_eq!(-Hour::lit::<1>(), 23);
+assert_eq!(!Hour::ZERO, 23);                    // Ada's `not`: M - 1 - x
+assert!(Hour::new(24).is_err());                // conversion doesn't wrap...
+assert_eq!(Hour::modulo(-1), 23);               // ...T'Mod does
+
+type F7 = ModU8<7>;
+assert_eq!(F7::lit::<3>() * F7::lit::<3>().inverse().unwrap(), 1);
 ```
 
 ## Discrete types and enum-indexed arrays
@@ -152,15 +173,18 @@ assert!(std::panic::catch_unwind(move || a.deposit(1000)).is_err());
 ```
 
 A failed contract panics with the function name and the condition's text:
-`precondition failed in `deposit`: self.balance + amount <= self.limit (over the limit)`.
+
+```text
+precondition failed in `deposit`: self.balance + amount <= self.limit (over the limit)
+```
+
 Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
 (Ignore)`) to compile every contract to nothing.
 
 ## Roadmap
 
 - Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
-- Modular types for any modulus (`mod 24`) and decimal fixed point
-  (`delta 0.01 digits 12`).
+- Decimal fixed point (`delta 0.01 digits 12`).
 - Representation clauses: a bit layout declared separately from the logical
   type.
 - Distinct ranged types (Ada `type` vs `subtype`). Today two aliases with the
