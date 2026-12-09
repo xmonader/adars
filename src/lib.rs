@@ -13,7 +13,11 @@ pub mod ranged;
 mod subtype;
 
 #[cfg(feature = "std")]
+pub mod periodic;
+#[cfg(feature = "std")]
 mod protected;
+#[cfg(feature = "std")]
+pub mod rendezvous;
 
 pub use darray::DArray;
 pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
@@ -28,7 +32,11 @@ pub use ranged::{
 pub use subtype::PredicateError;
 
 #[cfg(feature = "std")]
+pub use periodic::{delay_until, Periodic, Tick};
+#[cfg(feature = "std")]
 pub use protected::Protected;
+#[cfg(feature = "std")]
+pub use rendezvous::{CallError, Entry, Hub, Select, Selected};
 
 /// `#[derive(Discrete)]` and `#[derive(BitField)]` for fieldless enums.
 #[cfg(feature = "derive")]

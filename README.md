@@ -14,6 +14,8 @@ for `Protected`.
 | `array (Row, Col) of Cell`            | `DArray<(Row, Col), Cell, N>`          |
 | `with Dynamic_Predicate => ...`       | `subtype! { ... where \|v\| ... }`     |
 | `protected` with `entry ... when ...` | `Protected<T>`                         |
+| task entries, `accept`, `select`      | `Hub`, `Entry`, `Select`               |
+| `delay until Next`                    | `Periodic`, `delay_until`              |
 | `type Hour is mod 24;`                | `type Hour = ModU8<24>;`               |
 | `type Money is delta 0.01 digits 12;` | `type Money = Decimal<12, 2>;`         |
 | `for R use record ... at 0 range ..`  | `#[layout(u16)]` + `#[bits(lo..=hi)]`  |
@@ -193,6 +195,45 @@ let total: i32 = (0..100)
 producer.join().unwrap();
 assert_eq!(total, (0..100).sum());
 ```
+
+## Task entries and rendezvous
+
+A server thread owns a `Hub` and declares entries on it. A caller blocks
+until the server accepts its call and replies. `Select` waits on several
+entries at once, with guards and `else`/`delay` branches, and lends the
+task's local state to every accept body.
+
+```rust
+use std::{collections::VecDeque, thread};
+use adars::{CallError, Hub, Select};
+
+let hub = Hub::new();
+let put = hub.entry::<i32, ()>();
+let get = hub.entry::<(), i32>();
+let (p, g) = (put.clone(), get.clone());
+
+let server = thread::spawn(move || {
+    let _task = hub;                       // dropping it terminates the task
+    let mut buf = VecDeque::new();
+    for _ in 0..6 {
+        Select::with(&mut buf)
+            .when(|b| b.len() < 2, &put, |b, x| b.push_back(x))       // when not full
+            .when(|b| !b.is_empty(), &get, |b, ()| b.pop_front().unwrap())
+            .run();
+    }
+});
+let producer = thread::spawn(move || (1..=3).for_each(|i| p.call(i).unwrap()));
+let got: Vec<i32> = (0..3).map(|_| g.call(()).unwrap()).collect();
+producer.join().unwrap();
+server.join().unwrap();
+assert_eq!(got, [1, 2, 3]);
+assert_eq!(g.call(()), Err(CallError::Terminated(())));  // Tasking_Error
+```
+
+Timed (`call_timeout`) and conditional (`try_call`) calls hand the input
+back if the call never happens. A panic in an accept body reaches the
+caller too. `Periodic` gives drift-free loops: releases fall at
+`start + k × period` however long each iteration takes.
 
 ## Representation clauses
 

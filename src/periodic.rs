@@ -1,0 +1,120 @@
+//! Ada's `delay until` and drift-free periodic loops.
+//!
+//! `sleep(period)` in a loop drifts, because each iteration's work and
+//! scheduling delay add up. Ada's idiom computes the next release time
+//! from the previous one, never from "now":
+//!
+//! ```ada
+//! Next := Clock;
+//! loop
+//!    Work;
+//!    Next := Next + Period;
+//!    delay until Next;
+//! end loop;
+//! ```
+
+use std::time::{Duration, Instant};
+
+/// Sleep until `deadline`. Returns at once if it has already passed: Ada's
+/// `delay until`.
+pub fn delay_until(deadline: Instant) {
+    let now = Instant::now();
+    if deadline > now {
+        std::thread::sleep(deadline - now);
+    }
+}
+
+/// One release of a [`Periodic`] loop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tick {
+    /// Release number, counting from 0.
+    pub index: u64,
+    /// The scheduled release time.
+    pub release: Instant,
+    /// How late the release was, zero if the loop kept up.
+    pub late_by: Duration,
+}
+
+/// A drift-free periodic release schedule.
+///
+/// ```
+/// use std::time::{Duration, Instant};
+/// use adars::Periodic;
+///
+/// let first = Instant::now();
+/// let mut every = Periodic::starting_at(first, Duration::from_millis(5));
+/// for _ in 0..4 {
+///     let tick = every.wait();
+///     // Releases are exact multiples of the period, whatever the work took.
+///     assert_eq!(tick.release, first + every.period() * tick.index as u32);
+/// }
+/// assert!(first.elapsed() >= Duration::from_millis(15));
+/// ```
+///
+/// Releases are at `start + k × period` exactly. A late iteration does not
+/// shift later releases. Missed releases are reported through
+/// [`Tick::late_by`] and [`Periodic::overruns`] and then caught up on, as
+/// with Ada's `Next := Next + Period`. Call [`Periodic::skip_missed`] to
+/// drop them instead.
+#[derive(Clone, Debug)]
+pub struct Periodic {
+    period: Duration,
+    next: Instant,
+    index: u64,
+    overruns: u64,
+}
+
+impl Periodic {
+    /// Releases every `period`, the first one `period` from now.
+    pub fn new(period: Duration) -> Self {
+        Self::starting_at(Instant::now() + period, period)
+    }
+
+    /// Releases every `period`, the first one at `first`.
+    pub fn starting_at(first: Instant, period: Duration) -> Self {
+        assert!(!period.is_zero(), "a periodic schedule needs a non-zero period");
+        Periodic { period, next: first, index: 0, overruns: 0 }
+    }
+
+    /// Wait for the next release.
+    pub fn wait(&mut self) -> Tick {
+        let release = self.next;
+        delay_until(release);
+        let late_by = Instant::now().saturating_duration_since(release);
+        if late_by >= self.period {
+            self.overruns += 1;
+        }
+        let tick = Tick { index: self.index, release, late_by };
+        self.index += 1;
+        self.next += self.period;
+        tick
+    }
+
+    /// Move the next release past "now", dropping releases already missed.
+    /// Returns how many were dropped.
+    pub fn skip_missed(&mut self) -> u64 {
+        let now = Instant::now();
+        let mut skipped = 0;
+        while self.next + self.period <= now {
+            self.next += self.period;
+            self.index += 1;
+            skipped += 1;
+        }
+        skipped
+    }
+
+    /// The next release time.
+    pub fn next_release(&self) -> Instant {
+        self.next
+    }
+
+    /// The period.
+    pub fn period(&self) -> Duration {
+        self.period
+    }
+
+    /// Releases that started a full period or more late.
+    pub fn overruns(&self) -> u64 {
+        self.overruns
+    }
+}
