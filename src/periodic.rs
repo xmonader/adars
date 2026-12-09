@@ -72,12 +72,18 @@ impl Periodic {
     /// # Panics
     ///
     /// If `period` is zero, or so long that the release time overflows.
+    #[must_use]
     pub fn new(period: Duration) -> Self {
         let first = Instant::now().checked_add(period).expect(OVERFLOW);
         Self::starting_at(first, period)
     }
 
     /// Releases every `period`, the first one at `first`.
+    ///
+    /// # Panics
+    ///
+    /// If `period` is zero.
+    #[must_use]
     pub fn starting_at(first: Instant, period: Duration) -> Self {
         assert!(
             !period.is_zero(),
@@ -92,6 +98,10 @@ impl Periodic {
     }
 
     /// Wait for the next release.
+    ///
+    /// # Panics
+    ///
+    /// If the release after this one is too far in the future to represent.
     pub fn wait(&mut self) -> Tick {
         let release = self.next;
         delay_until(release);
@@ -123,16 +133,19 @@ impl Periodic {
     }
 
     /// The next release time.
+    #[must_use]
     pub fn next_release(&self) -> Instant {
         self.next
     }
 
     /// The period.
+    #[must_use]
     pub fn period(&self) -> Duration {
         self.period
     }
 
     /// Releases that started a full period or more late.
+    #[must_use]
     pub fn overruns(&self) -> u64 {
         self.overruns
     }

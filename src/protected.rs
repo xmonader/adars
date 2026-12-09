@@ -80,6 +80,10 @@ impl<T> Protected<T> {
 
     /// A protected entry: block until `barrier` holds, then run `body` under
     /// the same lock, so the barrier still holds when `body` starts.
+    ///
+    /// # Panics
+    ///
+    /// If `barrier` or `body` panics (the object is then poisoned), or if the object is already poisoned.
     pub fn entry<R>(&self, barrier: impl Fn(&T) -> bool, body: impl FnOnce(&mut T) -> R) -> R {
         let _notify = self.notifier();
         let guard = self.lock();
@@ -92,6 +96,10 @@ impl<T> Protected<T> {
 
     /// A timed entry call: like [`entry`](Self::entry), but returns `None`
     /// if the barrier is still closed after `timeout`.
+    ///
+    /// # Panics
+    ///
+    /// If `barrier` or `body` panics (the object is then poisoned), or if the object is already poisoned.
     pub fn entry_timeout<R>(
         &self,
         timeout: Duration,
@@ -137,6 +145,10 @@ impl<T> Protected<T> {
     }
 
     /// Exclusive access with no locking, given `&mut self`.
+    ///
+    /// # Panics
+    ///
+    /// If an earlier operation panicked and poisoned the object.
     pub fn get_mut(&mut self) -> &mut T {
         self.state
             .get_mut()
@@ -144,6 +156,10 @@ impl<T> Protected<T> {
     }
 
     /// Take the state out.
+    ///
+    /// # Panics
+    ///
+    /// If an earlier operation panicked and poisoned the object.
     pub fn into_inner(self) -> T {
         self.state
             .into_inner()

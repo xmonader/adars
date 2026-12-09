@@ -41,6 +41,7 @@ pub trait Discrete: Copy + Ord + Sized {
     fn from_index(index: usize) -> Option<Self>;
 
     /// The smallest value. Panics if the type has no values.
+    #[must_use]
     fn first() -> Self {
         Self::from_index(0).expect("Discrete type has no values")
     }
@@ -64,6 +65,7 @@ pub trait Discrete: Copy + Ord + Sized {
     }
 
     /// Every value in order: Ada's `for X in T'Range loop`.
+    #[must_use]
     fn range() -> DiscreteRange<Self> {
         DiscreteRange {
             next: 0,
@@ -109,6 +111,7 @@ impl<T: Discrete> DiscreteRange<T> {
     }
 
     /// Whether the range has no values left.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.next >= self.end
     }

@@ -272,6 +272,8 @@ the result of every `pub` function returning `Self`, `Option<Self>` or
 `Result<Self, E>`. As in Ada, private helpers may break it in between.
 Methods whose result may borrow `self` mutably, and `const` or `async`
 methods, are not checked; `#[skip_invariant]` opts out any other.
+On an `async fn`, `#[pre]` is checked when the future is first polled, not
+at the call; `#[post]` is not supported there.
 
 ```rust
 use adars::{invariant, post, pre};

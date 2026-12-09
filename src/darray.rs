@@ -30,6 +30,10 @@ impl<I: Discrete, T, const N: usize> DArray<I, T, N> {
     const CHECK: () = assert!(N == I::COUNT, "DArray: N must equal I::COUNT");
 
     /// Build each element from its index: Ada's `(for X in I => F (X))`.
+    ///
+    /// # Panics
+    ///
+    /// If `f` panics, or if `I`'s indexing is inconsistent (an index has no value).
     pub fn from_fn(mut f: impl FnMut(I) -> T) -> Self {
         let () = Self::CHECK;
         Self {

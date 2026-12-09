@@ -47,6 +47,7 @@ impl core::error::Error for RangeError {}
 
 /// Error from parsing a ranged integer: Ada's `T'Value`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseRangedError {
     /// The text is not an integer of the base type.
     Int(core::num::ParseIntError),
@@ -129,6 +130,10 @@ macro_rules! ranged_type {
             };
 
             /// Check `value` against the range.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if `value` is outside `MIN ..= MAX`.
             pub const fn new(value: $t) -> Result<Self, RangeError> {
                 let () = Self::VALID;
                 if value >= MIN && value <= MAX {
@@ -184,6 +189,10 @@ macro_rules! ranged_type {
 
             /// Convert to any other range, checking the value: Ada's subtype
             /// conversion.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the value is outside the target range.
             pub const fn convert<const A: $t, const B: $t>(self) -> Result<$name<A, B>, RangeError> {
                 $name::<A, B>::new(self.0)
             }
@@ -199,18 +208,30 @@ macro_rules! ranged_type {
 
             /// `self + rhs` as a value of this range. Computed in `i128`, so it
             /// never overflows the base type.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the sum is outside the range.
             pub fn checked_add(self, rhs: $t) -> Result<Self, RangeError> {
                 Self::from_wide(self.0 as i128 + rhs as i128)
             }
 
             /// `self - rhs` as a value of this range. Computed in `i128`, so it
             /// never overflows the base type.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the difference is outside the range.
             pub fn checked_sub(self, rhs: $t) -> Result<Self, RangeError> {
                 Self::from_wide(self.0 as i128 - rhs as i128)
             }
 
             /// `self * rhs` as a value of this range. Computed in `i128`, so it
             /// never overflows the base type.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the product is outside the range.
             pub fn checked_mul(self, rhs: $t) -> Result<Self, RangeError> {
                 Self::from_wide((self.0 as i128).saturating_mul(rhs as i128))
             }

@@ -60,6 +60,7 @@ pub struct Hub {
 
 impl Hub {
     /// A new, running task.
+    #[must_use]
     pub fn new() -> Self {
         Hub {
             shared: Arc::new(Shared {
@@ -74,6 +75,7 @@ impl Hub {
     }
 
     /// Declare an entry that takes an `I` and replies with an `O`.
+    #[must_use]
     pub fn entry<I, O>(&self) -> Entry<I, O> {
         let mut st = self.shared.lock();
         let id = st.next_id;
@@ -153,6 +155,7 @@ impl<I, O> fmt::Debug for Entry<I, O> {
 
 /// Why an entry call did not take place. The input is handed back.
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CallError<I> {
     /// The task has terminated (its [`Hub`] was dropped): Ada's
     /// `Tasking_Error`.
@@ -196,6 +199,7 @@ impl<I, O> Entry<I, O> {
     }
 
     /// Number of callers queued on this entry: Ada's `E'Count`.
+    #[must_use]
     pub fn count(&self) -> usize {
         let _st = self.shared.lock();
         self.queue().len()
@@ -205,12 +209,28 @@ impl<I, O> Entry<I, O> {
     ///
     /// If the accept body panics, the panic propagates to the caller too,
     /// as an exception in an accept body does in Ada.
+    ///
+    /// # Errors
+    ///
+    /// [`CallError::Terminated`] with the input if the task's `Hub` is gone.
+    ///
+    /// # Panics
+    ///
+    /// If the accept body panics while serving this call.
     pub fn call(&self, input: I) -> Result<O, CallError<I>> {
         self.call_with(input, Mode::Block)
     }
 
     /// A timed entry call: give up if the call is not *accepted* within
     /// `timeout`. A call already accepted runs to completion.
+    ///
+    /// # Errors
+    ///
+    /// [`CallError::TimedOut`] if not accepted in time, [`CallError::Terminated`] if the task's `Hub` is gone; both return the input.
+    ///
+    /// # Panics
+    ///
+    /// If the accept body panics while serving this call.
     pub fn call_timeout(&self, input: I, timeout: Duration) -> Result<O, CallError<I>> {
         // A timeout too large to represent means no deadline.
         match Instant::now().checked_add(timeout) {
@@ -220,12 +240,28 @@ impl<I, O> Entry<I, O> {
     }
 
     /// A timed entry call with an absolute deadline.
+    ///
+    /// # Errors
+    ///
+    /// As [`call_timeout`](Self::call_timeout).
+    ///
+    /// # Panics
+    ///
+    /// If the accept body panics while serving this call.
     pub fn call_until(&self, input: I, deadline: Instant) -> Result<O, CallError<I>> {
         self.call_with(input, Mode::Until(deadline))
     }
 
     /// A conditional entry call: only if the server is waiting on this entry
     /// right now. Otherwise the input comes back as `NotReady`.
+    ///
+    /// # Errors
+    ///
+    /// [`CallError::NotReady`] if the task is not waiting to accept this entry now, [`CallError::Terminated`] if its `Hub` is gone; both return the input.
+    ///
+    /// # Panics
+    ///
+    /// If the accept body panics while serving this call.
     pub fn try_call(&self, input: I) -> Result<O, CallError<I>> {
         self.call_with(input, Mode::Conditional)
     }
@@ -488,6 +524,10 @@ impl<'a, S: 'a> Select<'a, S> {
     }
 
     /// A guarded alternative: `or when Guard => accept E (X) do ... end;`.
+    ///
+    /// # Panics
+    ///
+    /// If `entry` belongs to a different `Hub` than the other alternatives.
     pub fn when<I: 'a, O: 'a>(
         mut self,
         guard: impl Fn(&S) -> bool + 'a,
@@ -532,6 +572,10 @@ impl<'a, S: 'a> Select<'a, S> {
 
     /// Wait for a call on an open alternative, serve it, and say which
     /// branch ran.
+    ///
+    /// # Panics
+    ///
+    /// With Ada's `Program_Error` if every alternative is closed and there is no `or_else` or delay. A panic in the accepted body propagates here and to the caller.
     pub fn run(mut self) -> Selected {
         let state: &mut S = match &mut self.state {
             StateRef::Borrowed(s) => s,

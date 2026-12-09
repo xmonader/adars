@@ -173,8 +173,10 @@ impl<B: FromStr, T> FromStr for Distinct<B, T> {
 /// Implement it for your own type to give its distinct types `+` and `-`.
 pub trait ClosedAdd: Sized {
     /// `self + rhs`, as a value of the same type.
+    #[must_use]
     fn closed_add(self, rhs: Self) -> Self;
     /// `self - rhs`, as a value of the same type.
+    #[must_use]
     fn closed_sub(self, rhs: Self) -> Self;
 }
 
@@ -184,12 +186,14 @@ pub trait ClosedAdd: Sized {
 /// decimals needs an explicit result type (`Decimal::mul`).
 pub trait ClosedMul: Sized {
     /// `self * rhs`, as a value of the same type.
+    #[must_use]
     fn closed_mul(self, rhs: Self) -> Self;
 }
 
 /// Negation that stays in the type: what unary `-` on a distinct type uses.
 pub trait ClosedNeg: Sized {
     /// `-self`, as a value of the same type.
+    #[must_use]
     fn closed_neg(self) -> Self;
 }
 

@@ -90,12 +90,14 @@ pub trait BitField: Copy + Sized {
 }
 
 /// Bits needed to hold every unsigned value up to `max`.
+#[must_use]
 pub const fn bits_for(max: u64) -> u32 {
     u64::BITS - max.leading_zeros()
 }
 
 /// Bits needed to hold `min ..= max` in two's complement, or unsigned when
 /// `min >= 0`.
+#[must_use]
 pub const fn bits_for_range(min: i64, max: i64) -> u32 {
     if min >= 0 {
         return bits_for(max as u64);
@@ -251,6 +253,7 @@ bitfield_modular!(ModU8 u8, u16; ModU16 u16, u32; ModU32 u32, u64; ModU64 u64, u
 
 /// Support for the generated code. Not public API.
 #[doc(hidden)]
+#[must_use]
 pub const fn __mask(bits: u32) -> u64 {
     mask(bits)
 }

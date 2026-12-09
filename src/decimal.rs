@@ -20,6 +20,7 @@ use core::str::FromStr;
 
 /// Errors from decimal arithmetic and parsing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum DecimalError {
     /// The result needs more digits than the type has.
     Overflow,
@@ -132,21 +133,31 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The value `raw × 10^-SCALE`.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if `raw` has more than `DIGITS` digits.
     pub const fn from_raw(raw: i64) -> Result<Self, DecimalError> {
         Self::from_wide(raw as i128)
     }
 
     /// The scaled integer: the value times `10^SCALE`.
+    #[must_use]
     pub const fn raw(self) -> i64 {
         self.0
     }
 
     /// The integer `n` as a decimal.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if `n`, scaled, has more than `DIGITS` digits.
     pub const fn from_int(n: i64) -> Result<Self, DecimalError> {
         Self::from_wide(n as i128 * pow10(SCALE))
     }
 
     /// The integer part, truncated toward zero.
+    #[must_use]
     pub const fn trunc(self) -> i64 {
         (self.0 as i128 / pow10(SCALE)) as i64
     }
@@ -154,6 +165,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     /// Parse exactly, Ada literal style: an optional sign, digits with
     /// optional `_` separators, and an optional point. More fractional
     /// digits than `SCALE` is an error, never rounded.
+    ///
+    /// # Errors
+    ///
+    /// `TooPrecise` for more fractional digits than `SCALE`, `Overflow` for more than `DIGITS` digits, and `Syntax` for text that is not a decimal literal.
     pub const fn parse(s: &str) -> Result<Self, DecimalError> {
         let b = s.as_bytes();
         let mut i = 0;
@@ -218,6 +233,11 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     /// type Money = adars::Decimal<12, 2>;
     /// const FEE: Money = Money::lit("2.505"); // too precise
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// At compile time in a `const` context, otherwise at run time, if `s` does not parse (see [`parse`](Self::parse)).
+    #[must_use]
     pub const fn lit(s: &str) -> Self {
         let () = Self::VALID;
         match Self::parse(s) {
@@ -231,21 +251,37 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// `self + rhs`, or `Overflow`.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the result has more than `DIGITS` digits.
     pub const fn checked_add(self, rhs: Self) -> Result<Self, DecimalError> {
         Self::from_wide(self.0 as i128 + rhs.0 as i128)
     }
 
     /// `self - rhs`, or `Overflow`.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the result has more than `DIGITS` digits.
     pub const fn checked_sub(self, rhs: Self) -> Result<Self, DecimalError> {
         Self::from_wide(self.0 as i128 - rhs.0 as i128)
     }
 
     /// `self × n` for an integer `n`. Exact, or `Overflow`.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the result has more than `DIGITS` digits.
     pub const fn checked_mul_int(self, n: i64) -> Result<Self, DecimalError> {
         Self::from_wide(self.0 as i128 * n as i128)
     }
 
     /// `self / n` for an integer `n`, truncated toward zero.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::DivisionByZero` if `n` is zero. The quotient itself always fits.
     pub const fn checked_div_int(self, n: i64) -> Result<Self, DecimalError> {
         if n == 0 {
             return Err(DecimalError::DivisionByZero);
@@ -254,17 +290,23 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The absolute value.
+    #[must_use]
     pub const fn abs(self) -> Self {
         Self(self.0.abs())
     }
 
     /// Whether the value is negative.
+    #[must_use]
     pub const fn is_negative(self) -> bool {
         self.0 < 0
     }
 
     /// The product as a decimal of your chosen type, truncated toward zero
     /// (Ada's default for decimal multiplication).
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the product does not fit the result type.
     pub const fn mul<const D2: u32, const S2: u32, const D3: u32, const S3: u32>(
         self,
         rhs: Decimal<D2, S2>,
@@ -273,6 +315,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The product, rounded half away from zero (Ada's `T'Round`).
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the product does not fit the result type.
     pub const fn mul_round<const D2: u32, const S2: u32, const D3: u32, const S3: u32>(
         self,
         rhs: Decimal<D2, S2>,
@@ -293,6 +339,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The quotient as a decimal of your chosen type, truncated toward zero.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::DivisionByZero` if `rhs` is zero, `Overflow` if the quotient does not fit the result type.
     pub const fn div<const D2: u32, const S2: u32, const D3: u32, const S3: u32>(
         self,
         rhs: Decimal<D2, S2>,
@@ -301,6 +351,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The quotient, rounded half away from zero.
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::DivisionByZero` if `rhs` is zero, `Overflow` if the quotient does not fit the result type.
     pub const fn div_round<const D2: u32, const S2: u32, const D3: u32, const S3: u32>(
         self,
         rhs: Decimal<D2, S2>,
@@ -330,6 +384,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
 
     /// Convert to another decimal type, truncating extra fractional digits
     /// (Ada's conversion).
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the value does not fit the target type.
     pub const fn convert<const D2: u32, const S2: u32>(
         self,
     ) -> Result<Decimal<D2, S2>, DecimalError> {
@@ -341,6 +399,10 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
 
     /// Convert to another decimal type, rounding half away from zero (Ada's
     /// `T'Round`).
+    ///
+    /// # Errors
+    ///
+    /// `DecimalError::Overflow` if the rounded value does not fit the target type.
     pub const fn round<const D2: u32, const S2: u32>(
         self,
     ) -> Result<Decimal<D2, S2>, DecimalError> {
@@ -351,6 +413,7 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// The nearest `f64`, for display or statistics. Never feed it back.
+    #[must_use]
     pub fn to_f64(self) -> f64 {
         self.0 as f64 / pow10(SCALE) as f64
     }

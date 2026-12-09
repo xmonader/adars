@@ -63,6 +63,10 @@ macro_rules! modular_type {
 
             /// `value` if it is below the modulus. Like Ada's conversion, this
             /// does not wrap.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if `value` is not below the modulus.
             pub const fn new(value: $t) -> Result<Self, RangeError> {
                 let () = Self::VALID;
                 if (value as $m) < M {
@@ -102,6 +106,7 @@ macro_rules! modular_type {
             }
 
             /// `self` raised to `exp`, modulo `M`.
+            #[must_use]
             pub const fn pow(self, mut exp: u32) -> Self {
                 let mut base = self.0 as u128;
                 let mut acc = 1u128 % M as u128;
