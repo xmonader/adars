@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use adars::{distinct, layout, BitField, DArray, Decimal, Discrete, ModU8, RangedU8};
+use adars::{distinct, layout, BitField, DArray, Decimal, Discrete, ModU8, RangedI8, RangedU8};
 
 distinct! {
     pub type Meters is new Decimal<9, 3>;
@@ -79,4 +79,33 @@ fn bases_with_few_traits() {
     let r = Ratio(0.5);
     assert_eq!(r.0 * 2.0, 1.0);
     assert!(r == Ratio(0.5));
+}
+
+distinct! {
+    pub type Floor is new RangedI8<-2, 10>;
+    pub type Count is new u32;
+}
+
+#[test]
+fn distinct_ranged_types_check_like_ada() {
+    let f = Floor(RangedI8::lit::<9>());
+    let one = Floor(RangedI8::lit::<1>());
+    assert_eq!((f + one).get(), 10);
+    assert_eq!((f - one).get(), 8);
+    assert!(std::panic::catch_unwind(|| one - f).is_err()); // -8 is not a Floor
+    assert_eq!((-one).get(), -1);
+    let mut g = one;
+    g += one;
+    g *= one;
+    assert_eq!(g.get(), 2);
+    let err = std::panic::catch_unwind(|| f + one + one).unwrap_err();
+    assert_eq!(
+        err.downcast_ref::<String>().unwrap(),
+        "range check failed: value 11 not in range -2 ..= 10"
+    );
+    assert!(std::panic::catch_unwind(|| -Floor(RangedI8::lit::<5>())).is_err());
+
+    // Primitive bases use Rust's operators.
+    assert_eq!(Count(3) * Count(4), Count(12));
+    assert_eq!(Ratio(1.5) - Ratio(0.5), Ratio(1.0));
 }

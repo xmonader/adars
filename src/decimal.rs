@@ -385,6 +385,21 @@ impl<const D: u32, const S: u32> Div<i64> for Decimal<D, S> {
     }
 }
 
+impl<const D: u32, const S: u32> crate::ClosedAdd for Decimal<D, S> {
+    fn closed_add(self, rhs: Self) -> Self {
+        self + rhs
+    }
+    fn closed_sub(self, rhs: Self) -> Self {
+        self - rhs
+    }
+}
+
+impl<const D: u32, const S: u32> crate::ClosedNeg for Decimal<D, S> {
+    fn closed_neg(self) -> Self {
+        -self
+    }
+}
+
 impl<const D: u32, const S: u32> Sum for Decimal<D, S> {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Self::ZERO, |a, b| a + b)

@@ -43,6 +43,8 @@ pub trait DistinctTag {
 /// let raw: Decimal<9, 3> = total.0;               // and back
 ///
 /// assert!(!total.is_negative());                  // base methods via Deref
+/// let up = Floor(RangedI8::lit::<9>()) + Floor(RangedI8::lit::<1>());
+/// assert_eq!(up.get(), 10);                       // Floor + Floor = Floor, range-checked
 /// let mut calls: DArray<Floor, u32, 13> = DArray::default();
 /// calls[Floor(RangedI8::lit::<3>())] += 1;        // a distinct index type
 /// assert_eq!(Floor::COUNT, 13);
@@ -73,10 +75,11 @@ pub trait DistinctTag {
 /// - `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash`,
 ///   `Default`, `Debug`, `Display`, `FromStr`, `Sum`, and
 ///   `Deref<Target = B>`.
-/// - Closed arithmetic `T op T -> T` for `+ - *` and unary `-`, plus their
-///   assignment forms, when `B op B -> B` (decimal and modular types).
-///   Ranged types do their arithmetic in the raw integer, so for a distinct
-///   ranged type use `.get()` and convert back.
+/// - Closed arithmetic `T op T -> T` for `+ - *`, unary `-` and the
+///   assignment forms, through [`ClosedAdd`], [`ClosedMul`] and
+///   [`ClosedNeg`]. Ranged bases work as in Ada: the operation runs in the
+///   base type and the result is range-checked, panicking if it falls
+///   outside (`Constraint_Error`).
 /// - Scaling `T * i64` and `T / i64` when `B` supports it.
 /// - `Discrete` and `BitField`, so a distinct type can index a
 ///   [`DArray`](crate::DArray) or be a field of a [`#[layout]`](macro@crate::layout).
@@ -158,33 +161,109 @@ impl<B: FromStr, T> FromStr for Distinct<B, T> {
     }
 }
 
-macro_rules! closed_ops {
-    ($($trait:ident $method:ident $op:tt),*) => {$(
-        impl<B: $trait<Output = B>, T> $trait for Distinct<B, T> {
-            type Output = Self;
-            fn $method(self, rhs: Self) -> Self {
-                Self::new(self.0 $op rhs.0)
-            }
+/// Addition and subtraction that stay in the type: what `+` and `-` on a
+/// distinct type use.
+///
+/// - Decimal and modular types keep their own rules (overflow error,
+///   wrap-around).
+/// - Ranged types compute in the base type and check the range of the
+///   result, panicking like Ada's `Constraint_Error`.
+/// - Primitive numbers follow Rust's operators.
+///
+/// Implement it for your own type to give its distinct types `+` and `-`.
+pub trait ClosedAdd: Sized {
+    /// `self + rhs`, as a value of the same type.
+    fn closed_add(self, rhs: Self) -> Self;
+    /// `self - rhs`, as a value of the same type.
+    fn closed_sub(self, rhs: Self) -> Self;
+}
+
+/// Multiplication that stays in the type: what `*` on a distinct type uses.
+///
+/// Decimal types do not implement it. As in Ada, a product of two
+/// decimals needs an explicit result type (`Decimal::mul`).
+pub trait ClosedMul: Sized {
+    /// `self * rhs`, as a value of the same type.
+    fn closed_mul(self, rhs: Self) -> Self;
+}
+
+/// Negation that stays in the type: what unary `-` on a distinct type uses.
+pub trait ClosedNeg: Sized {
+    /// `-self`, as a value of the same type.
+    fn closed_neg(self) -> Self;
+}
+
+macro_rules! closed_primitive {
+    (signed: $($t:ty),*) => {$(
+        closed_primitive!($t);
+        impl ClosedNeg for $t {
+            fn closed_neg(self) -> Self { -self }
         }
     )*};
-}
-closed_ops!(Add add +, Sub sub -, Mul mul *);
-
-macro_rules! assign_ops {
-    ($($trait:ident $method:ident),*) => {$(
-        impl<B: $trait, T> $trait for Distinct<B, T> {
-            fn $method(&mut self, rhs: Self) {
-                self.0.$method(rhs.0)
-            }
+    (unsigned: $($t:ty),*) => {$( closed_primitive!($t); )*};
+    ($t:ty) => {
+        impl ClosedAdd for $t {
+            fn closed_add(self, rhs: Self) -> Self { self + rhs }
+            fn closed_sub(self, rhs: Self) -> Self { self - rhs }
         }
-    )*};
+        impl ClosedMul for $t {
+            fn closed_mul(self, rhs: Self) -> Self { self * rhs }
+        }
+    };
 }
-assign_ops!(AddAssign add_assign, SubAssign sub_assign, MulAssign mul_assign);
+closed_primitive!(signed: i8, i16, i32, i64, i128, isize, f32, f64);
+closed_primitive!(unsigned: u8, u16, u32, u64, u128, usize);
 
-impl<B: Neg<Output = B>, T> Neg for Distinct<B, T> {
+impl<B: ClosedAdd, T> Add for Distinct<B, T> {
     type Output = Self;
+    #[track_caller]
+    fn add(self, rhs: Self) -> Self {
+        Self::new(self.0.closed_add(rhs.0))
+    }
+}
+
+impl<B: ClosedAdd, T> Sub for Distinct<B, T> {
+    type Output = Self;
+    #[track_caller]
+    fn sub(self, rhs: Self) -> Self {
+        Self::new(self.0.closed_sub(rhs.0))
+    }
+}
+
+impl<B: ClosedMul, T> Mul for Distinct<B, T> {
+    type Output = Self;
+    #[track_caller]
+    fn mul(self, rhs: Self) -> Self {
+        Self::new(self.0.closed_mul(rhs.0))
+    }
+}
+
+impl<B: ClosedNeg, T> Neg for Distinct<B, T> {
+    type Output = Self;
+    #[track_caller]
     fn neg(self) -> Self {
-        Self::new(-self.0)
+        Self::new(self.0.closed_neg())
+    }
+}
+
+impl<B: ClosedAdd + Copy, T> AddAssign for Distinct<B, T> {
+    #[track_caller]
+    fn add_assign(&mut self, rhs: Self) {
+        self.0 = self.0.closed_add(rhs.0);
+    }
+}
+
+impl<B: ClosedAdd + Copy, T> SubAssign for Distinct<B, T> {
+    #[track_caller]
+    fn sub_assign(&mut self, rhs: Self) {
+        self.0 = self.0.closed_sub(rhs.0);
+    }
+}
+
+impl<B: ClosedMul + Copy, T> MulAssign for Distinct<B, T> {
+    #[track_caller]
+    fn mul_assign(&mut self, rhs: Self) {
+        self.0 = self.0.closed_mul(rhs.0);
     }
 }
 

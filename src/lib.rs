@@ -16,7 +16,7 @@ mod subtype;
 mod protected;
 
 pub use darray::DArray;
-pub use distinct::{Distinct, DistinctTag};
+pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
 pub use decimal::{Decimal, DecimalError};
 pub use discrete::{Discrete, DiscreteRange};
 pub use layout::{BitField, LayoutError};

@@ -9,6 +9,7 @@ use core::fmt;
 use core::ops::{Add, AddAssign, BitAnd, BitOr, BitXor, Mul, MulAssign, Neg, Not, Sub, SubAssign};
 use core::str::FromStr;
 
+use crate::distinct::{ClosedAdd, ClosedMul, ClosedNeg};
 use crate::{Discrete, ParseRangedError, RangeError};
 
 macro_rules! modular_type {
@@ -217,6 +218,17 @@ macro_rules! modular_type {
             fn bitxor(self, rhs: Self) -> Self {
                 Self::wrap((self.0 ^ rhs.0) as u128)
             }
+        }
+
+        impl<const M: $m> ClosedAdd for $name<M> {
+            fn closed_add(self, rhs: Self) -> Self { self + rhs }
+            fn closed_sub(self, rhs: Self) -> Self { self - rhs }
+        }
+        impl<const M: $m> ClosedMul for $name<M> {
+            fn closed_mul(self, rhs: Self) -> Self { self * rhs }
+        }
+        impl<const M: $m> ClosedNeg for $name<M> {
+            fn closed_neg(self) -> Self { -self }
         }
 
         impl<const M: $m> PartialEq<$t> for $name<M> {

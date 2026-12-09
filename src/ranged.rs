@@ -9,7 +9,17 @@ use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
+use crate::distinct::{ClosedAdd, ClosedMul, ClosedNeg};
 use crate::Discrete;
+
+/// A failed range check in an operator: Ada's `Constraint_Error`.
+#[track_caller]
+fn constraint<T>(r: Result<T, RangeError>) -> T {
+    match r {
+        Ok(v) => v,
+        Err(e) => panic!("range check failed: {e}"),
+    }
+}
 
 /// A value fell outside a constrained range: Ada's `Constraint_Error`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -203,6 +213,33 @@ macro_rules! ranged_type {
         }
 
         ranged_ops!($name, $t, Add add +, Sub sub -, Mul mul *, Div div /, Rem rem %);
+
+        /// Ada semantics for distinct types: compute in the base type, then
+        /// check the range, panicking on failure (`Constraint_Error`).
+        impl<const MIN: $t, const MAX: $t> ClosedAdd for $name<MIN, MAX> {
+            #[track_caller]
+            fn closed_add(self, rhs: Self) -> Self {
+                constraint(Self::from_wide(self.0 as i128 + rhs.0 as i128))
+            }
+            #[track_caller]
+            fn closed_sub(self, rhs: Self) -> Self {
+                constraint(Self::from_wide(self.0 as i128 - rhs.0 as i128))
+            }
+        }
+
+        impl<const MIN: $t, const MAX: $t> ClosedMul for $name<MIN, MAX> {
+            #[track_caller]
+            fn closed_mul(self, rhs: Self) -> Self {
+                constraint(Self::from_wide((self.0 as i128).saturating_mul(rhs.0 as i128)))
+            }
+        }
+
+        impl<const MIN: $t, const MAX: $t> ClosedNeg for $name<MIN, MAX> {
+            #[track_caller]
+            fn closed_neg(self) -> Self {
+                constraint(Self::from_wide(-(self.0 as i128)))
+            }
+        }
 
         impl<const MIN: $t, const MAX: $t> PartialEq<$t> for $name<MIN, MAX> {
             fn eq(&self, other: &$t) -> bool {

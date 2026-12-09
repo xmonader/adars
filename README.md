@@ -64,6 +64,20 @@ assert_eq!((a + b).to_string(), "3.750"); // Meters + Meters = Meters
 // a + Feet(Decimal::lit("1"))          // compile error
 ```
 
+For a distinct ranged type, arithmetic follows Ada: it is computed in the
+base type, then the result is range-checked, panicking at the caller's line
+like `Constraint_Error`:
+
+```rust
+use adars::{distinct, RangedI8};
+
+distinct! { pub type Floor is new RangedI8<-2, 10>; }
+
+let top = Floor(RangedI8::lit::<9>()) + Floor(RangedI8::lit::<1>());
+assert_eq!(top.get(), 10);
+assert!(std::panic::catch_unwind(|| top + Floor(RangedI8::lit::<1>())).is_err());
+```
+
 ## Modular types
 
 Ada's modular types take any modulus, not only powers of two. Arithmetic
@@ -259,5 +273,3 @@ Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
 ## Roadmap
 
 - Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
-- Closed arithmetic for distinct ranged types (`Floor + Floor -> Floor`),
-  which needs the range check to happen inside the operator.
