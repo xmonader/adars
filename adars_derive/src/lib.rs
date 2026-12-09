@@ -4,6 +4,40 @@
 
 use proc_macro::{Delimiter, TokenStream, TokenTree};
 
+mod contracts;
+
+/// Precondition: Ada's `with Pre => Cond`. Checked when the function is
+/// entered, before its body runs.
+///
+/// `#[pre(cond)]` or `#[pre(cond, "message")]`; stack several. A failed check
+/// panics with the function name and the condition's text.
+#[proc_macro_attribute]
+pub fn pre(args: TokenStream, item: TokenStream) -> TokenStream {
+    contracts::expand_fn(contracts::Kind::Pre, args, item).unwrap_or_else(|e| contracts::error(&e))
+}
+
+/// Postcondition: Ada's `with Post => Cond`. Checked when the function
+/// returns, including early `return` and `?`.
+///
+/// Inside the condition, `result` is the return value and `old(expr)` is
+/// `expr` cloned on entry (Ada's `X'Old`).
+#[proc_macro_attribute]
+pub fn post(args: TokenStream, item: TokenStream) -> TokenStream {
+    contracts::expand_fn(contracts::Kind::Post, args, item).unwrap_or_else(|e| contracts::error(&e))
+}
+
+/// Type invariant: Ada's `with Type_Invariant => Cond`, placed on an inherent
+/// `impl` block. The condition uses `self`.
+///
+/// It is checked on exit from every `pub` method that borrows `self` (except
+/// those returning `&mut`, which keep `self` borrowed) and on the result of
+/// every `pub` function returning `Self`. Private helpers may break it in
+/// between, as in Ada.
+#[proc_macro_attribute]
+pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
+    contracts::expand_invariant(args, item).unwrap_or_else(|e| contracts::error(&e))
+}
+
 /// Derive `adars::Discrete` for a fieldless enum.
 ///
 /// Positions follow declaration order, like Ada's `'Pos`. The enum must also

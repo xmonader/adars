@@ -8,3 +8,7 @@ description = "Derive macros for the adars crate."
 
 [lib]
 proc-macro = true
+
+[features]
+# Ada's `pragma Assertion_Policy (Ignore)`: contracts expand to nothing.
+assertion-policy-ignore = []

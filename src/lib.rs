@@ -25,3 +25,18 @@ pub use protected::Protected;
 /// `#[derive(Discrete)]` for fieldless enums.
 #[cfg(feature = "derive")]
 pub use adars_derive::Discrete;
+
+/// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
+#[cfg(feature = "derive")]
+pub use adars_derive::{invariant, post, pre};
+
+/// Support code for the macros. Not public API.
+#[doc(hidden)]
+pub mod __private {
+    /// Runs a function body wrapped by `#[post]`. Taking `FnOnce` lets the
+    /// body move captured values out, including `&mut` borrows.
+    #[inline(always)]
+    pub fn call_once<R>(f: impl FnOnce() -> R) -> R {
+        f()
+    }
+}

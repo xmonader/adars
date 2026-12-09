@@ -13,6 +13,8 @@ for `Protected`.
 | `array (Row, Col) of Cell`            | `DArray<(Row, Col), Cell, N>`          |
 | `with Dynamic_Predicate => ...`       | `subtype! { ... where \|v\| ... }`     |
 | `protected` with `entry ... when ...` | `Protected<T>`                         |
+| `with Pre`, `Post`, `X'Old`           | `#[pre(..)]`, `#[post(..)]`, `old(..)` |
+| `with Type_Invariant`                 | `#[invariant(..)]` on an `impl` block  |
 
 ## Ranged integers
 
@@ -109,10 +111,54 @@ producer.join().unwrap();
 assert_eq!(total, (0..100).sum());
 ```
 
+## Contracts
+
+`#[pre]` is checked on entry. `#[post]` is checked on every exit, including
+early `return` and `?`. In a postcondition, `result` is the return value and
+`old(expr)` is `expr` cloned on entry. `#[invariant]` on an inherent `impl`
+block is checked when every `pub` method returns, and on every `pub`
+function returning `Self`. As in Ada, private helpers may break it in
+between.
+
+```rust
+use adars::{invariant, post, pre};
+
+pub struct Account { balance: u64, limit: u64 }
+
+#[invariant(self.balance <= self.limit)]
+impl Account {
+    pub fn new(limit: u64) -> Self {
+        Account { balance: 0, limit }
+    }
+
+    #[pre(self.balance + amount <= self.limit, "over the limit")]
+    #[post(self.balance == old(self.balance) + amount)]
+    pub fn deposit(&mut self, amount: u64) {
+        self.balance += amount;
+    }
+
+    #[pre(amount <= self.balance)]
+    #[post(result == old(self.balance) - amount)]
+    pub fn withdraw(&mut self, amount: u64) -> u64 {
+        self.balance -= amount;
+        self.balance
+    }
+}
+
+let mut a = Account::new(100);
+a.deposit(60);
+assert_eq!(a.withdraw(10), 50);
+assert!(std::panic::catch_unwind(move || a.deposit(1000)).is_err());
+```
+
+A failed contract panics with the function name and the condition's text:
+`precondition failed in `deposit`: self.balance + amount <= self.limit (over the limit)`.
+Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
+(Ignore)`) to compile every contract to nothing.
+
 ## Roadmap
 
-- Contracts: `#[pre]`, `#[post]` with `old(..)`, and type invariants checked
-  when a `pub fn` returns, with optional Kani/Creusot output.
+- Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
 - Modular types for any modulus (`mod 24`) and decimal fixed point
   (`delta 0.01 digits 12`).
 - Representation clauses: a bit layout declared separately from the logical
