@@ -8,6 +8,7 @@ for `Protected`.
 | Ada                                   | adars                                  |
 |---------------------------------------|----------------------------------------|
 | `type Percent is range 0 .. 100;`     | `type Percent = RangedU8<0, 100>;`     |
+| `type Meters is new Decimal ...;`     | `distinct! { type Meters is new ..; }` |
 | `T'First`, `'Succ`, `'Pos`, `'Range`  | the `Discrete` trait                   |
 | `array (Day) of Hours`                | `DArray<Day, Hours, 7>`                |
 | `array (Row, Col) of Cell`            | `DArray<(Row, Col), Cell, N>`          |
@@ -41,6 +42,26 @@ assert!(p.checked_add(200).is_err());  // computed in i128, never overflows
 let wide: RangedU8<0, 255> = p.widen();          // infallible, compile-time checked
 let narrow = wide.convert::<0, 50>().unwrap();   // checked at run time
 assert_eq!(narrow, 40);
+```
+
+## Distinct types
+
+A type alias (Ada's `subtype`) is interchangeable with its base. A distinct
+type (Ada's `type T is new B`) has the same representation and operations,
+but mixing it with the base or with another distinct type does not compile.
+
+```rust
+use adars::{distinct, Decimal};
+
+distinct! {
+    pub type Meters is new Decimal<9, 3>;
+    pub type Feet is new Decimal<9, 3>;
+}
+
+let a = Meters(Decimal::lit("1.500"));   // conversion is explicit, as in Ada
+let b = Meters(Decimal::lit("2.250"));
+assert_eq!((a + b).to_string(), "3.750"); // Meters + Meters = Meters
+// a + Feet(Decimal::lit("1"))          // compile error
 ```
 
 ## Modular types
@@ -238,5 +259,5 @@ Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
 ## Roadmap
 
 - Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
-- Distinct ranged types (Ada `type` vs `subtype`). Today two aliases with the
-  same bounds are the same type.
+- Closed arithmetic for distinct ranged types (`Floor + Floor -> Floor`),
+  which needs the range check to happen inside the operator.

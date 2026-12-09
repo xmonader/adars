@@ -5,6 +5,7 @@
 
 mod darray;
 pub mod decimal;
+mod distinct;
 mod discrete;
 pub mod layout;
 pub mod modular;
@@ -15,6 +16,7 @@ mod subtype;
 mod protected;
 
 pub use darray::DArray;
+pub use distinct::{Distinct, DistinctTag};
 pub use decimal::{Decimal, DecimalError};
 pub use discrete::{Discrete, DiscreteRange};
 pub use layout::{BitField, LayoutError};
@@ -35,6 +37,10 @@ pub use adars_derive::{BitField, Discrete};
 /// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
 #[cfg(feature = "derive")]
 pub use adars_derive::{invariant, post, pre};
+
+/// `distinct!`: Ada's `type T is new B`. See [`Distinct`].
+#[cfg(feature = "derive")]
+pub use adars_derive::distinct;
 
 /// `#[layout(uN)]`: a record representation clause.
 #[cfg(feature = "derive")]

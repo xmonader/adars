@@ -126,6 +126,68 @@ pub fn layout(args: TokenStream, item: TokenStream) -> TokenStream {
     layout::expand(args, item).unwrap_or_else(|e| contracts::error(&e))
 }
 
+/// Declare distinct types: `pub type Meters is new Decimal<9, 3>;`.
+///
+/// Each declaration creates a unique tag, a type alias for
+/// `adars::Distinct<Base, Tag>`, and a constructor function named after the
+/// type, so `Meters(x)` converts as in Ada. See `adars::Distinct`.
+#[proc_macro]
+pub fn distinct(input: TokenStream) -> TokenStream {
+    finish(expand_distinct(input))
+}
+
+fn expand_distinct(input: TokenStream) -> Result<String, String> {
+    let mut out = String::new();
+    let mut iter = input.into_iter().peekable();
+    while iter.peek().is_some() {
+        let mut attrs = String::new();
+        let mut vis = String::new();
+        // Attributes, then visibility, up to `type`.
+        loop {
+            match iter.next() {
+                Some(TokenTree::Punct(p)) if p.as_char() == '#' => match iter.next() {
+                    Some(g @ TokenTree::Group(_)) => attrs.push_str(&format!("#{g} ")),
+                    _ => return Err("expected an attribute after `#`".into()),
+                },
+                Some(TokenTree::Ident(id)) if id.to_string() == "type" => break,
+                Some(tt) => vis.push_str(&format!("{tt} ")),
+                None => return Err("expected `type Name is new Base;`".into()),
+            }
+        }
+        let name = match iter.next() {
+            Some(TokenTree::Ident(id)) => id.to_string(),
+            _ => return Err("expected a type name after `type`".into()),
+        };
+        for kw in ["is", "new"] {
+            match iter.next() {
+                Some(TokenTree::Ident(id)) if id.to_string() == kw => {}
+                _ => return Err(format!("expected `type {name} is new Base;`")),
+            }
+        }
+        let mut base = String::new();
+        loop {
+            match iter.next() {
+                Some(TokenTree::Punct(p)) if p.as_char() == ';' => break,
+                Some(tt) => base.push_str(&format!("{tt} ")),
+                None => return Err(format!("missing `;` after the declaration of `{name}`")),
+            }
+        }
+        if base.trim().is_empty() {
+            return Err(format!("`{name}` needs a base type"));
+        }
+        let tag = format!("__adars_distinct_{name}");
+        out.push_str(&format!(
+            "#[doc(hidden)] #[allow(non_camel_case_types)] {vis} enum {tag} {{}}
+            impl ::adars::DistinctTag for {tag} {{ const NAME: &'static str = {name:?}; }}
+            {attrs} {vis} type {name} = ::adars::Distinct<{base}, {tag}>;
+            #[doc = {doc:?}] #[allow(non_snake_case)] #[inline]
+            {vis} const fn {name}(base: {base}) -> {name} {{ ::adars::Distinct::new(base) }}",
+            doc = format!("Convert to the distinct type `{name}`.")
+        ));
+    }
+    Ok(out)
+}
+
 fn finish(code: Result<String, String>) -> TokenStream {
     match code {
         Ok(code) => code.parse().expect("adars_derive generated invalid Rust"),
