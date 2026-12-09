@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use adars::{distinct, layout, BitField, DArray, Decimal, Discrete, ModU8, RangedI8, RangedU8};
+use adars::{BitField, DArray, Decimal, Discrete, ModU8, RangedI8, RangedU8, distinct, layout};
 
 distinct! {
     pub type Meters is new Decimal<9, 3>;
@@ -66,7 +66,10 @@ struct Cell {
 #[test]
 fn distinct_types_in_layouts() {
     assert_eq!(Row::BITS, 4);
-    let c = Cell { row: Row(RangedU8::lit::<5>()), flags: ModU8::lit::<0xA>() };
+    let c = Cell {
+        row: Row(RangedU8::lit::<5>()),
+        flags: ModU8::lit::<0xA>(),
+    };
     assert_eq!(Cell::from_bits(c.to_bits()).unwrap(), c);
     assert!(Cell::from_bits(0x00).is_err()); // row 0 is not in 1..=8
 }

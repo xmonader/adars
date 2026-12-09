@@ -5,7 +5,9 @@
 // Binary literals are grouped by field, not by nibble.
 #![allow(clippy::unusual_byte_groupings)]
 
-use adars::{layout, BitField, Decimal, DecimalError, Discrete, ModU8, ModU64, RangedI16, RangedU8};
+use adars::{
+    BitField, Decimal, DecimalError, Discrete, ModU8, ModU64, RangedI16, RangedU8, layout,
+};
 
 const CASES: usize = 20_000;
 
@@ -14,7 +16,10 @@ struct Rng(u64);
 
 impl Rng {
     fn new() -> Self {
-        let seed = std::env::var("ADARS_PROP_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0xADA_2026);
+        let seed = std::env::var("ADARS_PROP_SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0xADA_2026);
         Rng(seed)
     }
     fn next(&mut self) -> u64 {
@@ -42,7 +47,11 @@ fn div_trunc(n: i128, d: i128) -> i128 {
 
 fn div_round(n: i128, d: i128) -> i128 {
     let (q, r) = (n / d, n % d);
-    if r != 0 && 2 * r.abs() >= d.abs() { q + if (n < 0) == (d < 0) { 1 } else { -1 } } else { q }
+    if r != 0 && 2 * r.abs() >= d.abs() {
+        q + if (n < 0) == (d < 0) { 1 } else { -1 }
+    } else {
+        q
+    }
 }
 
 type Money = Decimal<12, 2>;
@@ -67,7 +76,10 @@ fn decimal_add_sub_match_reference() {
     for _ in 0..CASES {
         let a = rng.range(-(MONEY_LIMIT - 1), MONEY_LIMIT - 1);
         let b = rng.range(-(MONEY_LIMIT - 1), MONEY_LIMIT - 1);
-        let (da, db) = (Money::from_raw(a as i64).unwrap(), Money::from_raw(b as i64).unwrap());
+        let (da, db) = (
+            Money::from_raw(a as i64).unwrap(),
+            Money::from_raw(b as i64).unwrap(),
+        );
         for (got, want) in [(da.checked_add(db), a + b), (da.checked_sub(db), a - b)] {
             if want.abs() < MONEY_LIMIT {
                 assert_eq!(got.map(Money::raw), Ok(want as i64));
@@ -84,13 +96,27 @@ fn decimal_mul_div_match_reference() {
     for _ in 0..CASES {
         let a = rng.range(-(MONEY_LIMIT - 1), MONEY_LIMIT - 1);
         let r = rng.range(-999_999, 999_999);
-        let (m, rate) = (Money::from_raw(a as i64).unwrap(), Rate::from_raw(r as i64).unwrap());
+        let (m, rate) = (
+            Money::from_raw(a as i64).unwrap(),
+            Rate::from_raw(r as i64).unwrap(),
+        );
 
         // Money(scale 2) * Rate(scale 4) -> Money(scale 2): drop 4 digits.
-        for (round, got) in [(false, m.mul::<6, 4, 12, 2>(rate)), (true, m.mul_round::<6, 4, 12, 2>(rate))] {
-            let want = if round { div_round(a * r, 10_000) } else { div_trunc(a * r, 10_000) };
+        for (round, got) in [
+            (false, m.mul::<6, 4, 12, 2>(rate)),
+            (true, m.mul_round::<6, 4, 12, 2>(rate)),
+        ] {
+            let want = if round {
+                div_round(a * r, 10_000)
+            } else {
+                div_trunc(a * r, 10_000)
+            };
             if want.abs() < MONEY_LIMIT {
-                assert_eq!(got.map(Money::raw), Ok(want as i64), "{a} * {r} round={round}");
+                assert_eq!(
+                    got.map(Money::raw),
+                    Ok(want as i64),
+                    "{a} * {r} round={round}"
+                );
             } else {
                 assert_eq!(got, Err(DecimalError::Overflow));
             }
@@ -106,9 +132,17 @@ fn decimal_mul_div_match_reference() {
         }
         for (round, got) in [(false, got), (true, got_round)] {
             let n = a * 10_000;
-            let want = if round { div_round(n, r) } else { div_trunc(n, r) };
+            let want = if round {
+                div_round(n, r)
+            } else {
+                div_trunc(n, r)
+            };
             if want.abs() < MONEY_LIMIT {
-                assert_eq!(got.map(Money::raw), Ok(want as i64), "{a} / {r} round={round}");
+                assert_eq!(
+                    got.map(Money::raw),
+                    Ok(want as i64),
+                    "{a} / {r} round={round}"
+                );
             } else {
                 assert_eq!(got, Err(DecimalError::Overflow));
             }
@@ -123,8 +157,14 @@ fn decimal_scale_conversions_match_reference() {
         let raw = rng.range(-999_999_999, 999_999_999); // Decimal<9, 4>
         let d = Decimal::<9, 4>::from_raw(raw as i64).unwrap();
         // Down to 2 places: drop two digits.
-        assert_eq!(d.convert::<9, 2>().unwrap().raw() as i128, div_trunc(raw, 100));
-        assert_eq!(d.round::<9, 2>().unwrap().raw() as i128, div_round(raw, 100));
+        assert_eq!(
+            d.convert::<9, 2>().unwrap().raw() as i128,
+            div_trunc(raw, 100)
+        );
+        assert_eq!(
+            d.round::<9, 2>().unwrap().raw() as i128,
+            div_round(raw, 100)
+        );
         // Up to 6 places: exact, if it fits in 12 digits.
         assert_eq!(d.convert::<12, 6>().unwrap().raw() as i128, raw * 100);
     }
@@ -133,8 +173,14 @@ fn decimal_scale_conversions_match_reference() {
 fn check_modular<const M: u16>(rng: &mut Rng) {
     let m = M as u128;
     for _ in 0..CASES / 4 {
-        let (a, b) = (rng.range(0, m as i128 - 1) as u128, rng.range(0, m as i128 - 1) as u128);
-        let (x, y) = (ModU8::<M>::new(a as u8).unwrap(), ModU8::<M>::new(b as u8).unwrap());
+        let (a, b) = (
+            rng.range(0, m as i128 - 1) as u128,
+            rng.range(0, m as i128 - 1) as u128,
+        );
+        let (x, y) = (
+            ModU8::<M>::new(a as u8).unwrap(),
+            ModU8::<M>::new(b as u8).unwrap(),
+        );
         assert_eq!((x + y).get() as u128, (a + b) % m);
         assert_eq!((x - y).get() as u128, (a + m - b) % m);
         assert_eq!((x * y).get() as u128, (a * b) % m);
@@ -175,7 +221,11 @@ fn wide_modulus_never_overflows() {
         assert_eq!((x - y).get() as u128, (a + P - b) % P);
         assert_eq!((x * y).get() as u128, a * b % P);
         if a != 0 {
-            assert_eq!((x * x.inverse().unwrap()).get(), 1, "P is prime: every non-zero value is invertible");
+            assert_eq!(
+                (x * x.inverse().unwrap()).get(),
+                1,
+                "P is prime: every non-zero value is invertible"
+            );
         }
     }
 }
@@ -251,7 +301,11 @@ fn layout_decodes_exactly_the_valid_words() {
         match Packet::from_bits(raw) {
             Ok(p) => {
                 assert!(kind_ok && len_ok, "{raw:#06x} accepted");
-                assert_eq!(p.to_bits(), raw & FIELD_BITS, "gap bits are dropped, fields kept");
+                assert_eq!(
+                    p.to_bits(),
+                    raw & FIELD_BITS,
+                    "gap bits are dropped, fields kept"
+                );
                 valid += 1;
             }
             Err(e) => {

@@ -28,7 +28,10 @@ fn predicates() {
     assert_eq!(*Weekend::new(Day::Sat).unwrap(), Day::Sat);
     let err = Weekend::new(Day::Mon).unwrap_err();
     assert_eq!(err.value, Day::Mon);
-    assert_eq!(err.to_string(), "Mon fails the predicate of subtype Weekend");
+    assert_eq!(
+        err.to_string(),
+        "Mon fails the predicate of subtype Weekend"
+    );
     assert!(Weekend::predicate(&Day::Sun));
 
     assert!(Even::new(RangedI32::lit::<4>()).is_ok());
@@ -82,7 +85,10 @@ fn timed_and_conditional_entry_calls() {
     assert_eq!(counter.try_entry(|c| *c > 0, |c| *c), None);
 
     let start = Instant::now();
-    assert_eq!(counter.entry_timeout(Duration::from_millis(30), |c| *c > 0, |c| *c), None);
+    assert_eq!(
+        counter.entry_timeout(Duration::from_millis(30), |c| *c > 0, |c| *c),
+        None
+    );
     assert!(start.elapsed() >= Duration::from_millis(30));
 
     let setter = {
@@ -92,10 +98,14 @@ fn timed_and_conditional_entry_calls() {
             counter.procedure(|c| *c = 7);
         })
     };
-    let got = counter.entry_until(Instant::now() + Duration::from_secs(5), |c| *c > 0, |c| {
-        *c += 1;
-        *c
-    });
+    let got = counter.entry_until(
+        Instant::now() + Duration::from_secs(5),
+        |c| *c > 0,
+        |c| {
+            *c += 1;
+            *c
+        },
+    );
     setter.join().unwrap();
     assert_eq!(got, Some(8));
     assert_eq!(counter.try_entry(|c| *c > 0, |c| *c), Some(8));

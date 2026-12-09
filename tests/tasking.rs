@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,7 +25,11 @@ fn bounded_buffer_task_with_guards() {
         while running {
             Select::with(&mut (&mut buf, &mut running))
                 .when(|(b, _)| b.len() < CAP, &put, |(b, _), x| b.push_back(x))
-                .when(|(b, _)| !b.is_empty(), &get, |(b, _), ()| b.pop_front().unwrap())
+                .when(
+                    |(b, _)| !b.is_empty(),
+                    &get,
+                    |(b, _), ()| b.pop_front().unwrap(),
+                )
                 .accept(&stop, |(_, r), ()| **r = false)
                 .run();
             max_seen = max_seen.max(buf.len());
@@ -71,7 +75,10 @@ fn timed_and_conditional_calls() {
 
     // Nobody accepts: the timed call gives up and returns the input.
     let start = Instant::now();
-    assert_eq!(e.call_timeout("late", Duration::from_millis(30)), Err(CallError::TimedOut("late")));
+    assert_eq!(
+        e.call_timeout("late", Duration::from_millis(30)),
+        Err(CallError::TimedOut("late"))
+    );
     assert!(start.elapsed() >= Duration::from_millis(30));
     assert_eq!(e.count(), 0, "a timed-out call leaves the queue");
 
@@ -81,15 +88,20 @@ fn timed_and_conditional_calls() {
     // Once the server waits on the entry, a conditional call goes through.
     let caller = {
         let e = e.clone();
-        thread::spawn(move || loop {
-            match e.try_call("hello") {
-                Ok(n) => return n,
-                Err(CallError::NotReady(_)) => thread::sleep(Duration::from_millis(1)),
-                Err(other) => panic!("{other}"),
+        thread::spawn(move || {
+            loop {
+                match e.try_call("hello") {
+                    Ok(n) => return n,
+                    Err(CallError::NotReady(_)) => thread::sleep(Duration::from_millis(1)),
+                    Err(other) => panic!("{other}"),
+                }
             }
         })
     };
-    let r = Select::new().accept(&e, |_, s: &str| s.len()).or_delay(Duration::from_secs(5)).run();
+    let r = Select::new()
+        .accept(&e, |_, s: &str| s.len())
+        .or_delay(Duration::from_secs(5))
+        .run();
     assert_eq!(r, Selected::Accepted(0));
     assert_eq!(caller.join().unwrap(), 5);
 }
@@ -98,9 +110,18 @@ fn timed_and_conditional_calls() {
 fn else_delay_and_count() {
     let hub = Hub::new();
     let e = hub.entry::<u8, u8>();
-    assert_eq!(Select::new().accept(&e, |_, x| x).or_else().run(), Selected::Else);
+    assert_eq!(
+        Select::new().accept(&e, |_, x| x).or_else().run(),
+        Selected::Else
+    );
     let start = Instant::now();
-    assert_eq!(Select::new().accept(&e, |_, x| x).or_delay(Duration::from_millis(20)).run(), Selected::TimedOut);
+    assert_eq!(
+        Select::new()
+            .accept(&e, |_, x| x)
+            .or_delay(Duration::from_millis(20))
+            .run(),
+        Selected::TimedOut
+    );
     assert!(start.elapsed() >= Duration::from_millis(20));
 
     let callers: Vec<_> = (0..3)
@@ -114,7 +135,10 @@ fn else_delay_and_count() {
     }
     // A waiting caller is served even with `else`.
     for _ in 0..3 {
-        assert_eq!(Select::new().accept(&e, |_, x| x + 100).or_else().run(), Selected::Accepted(0));
+        assert_eq!(
+            Select::new().accept(&e, |_, x| x + 100).or_else().run(),
+            Selected::Accepted(0)
+        );
     }
     let mut got: Vec<u8> = callers.into_iter().map(|t| t.join().unwrap()).collect();
     got.sort();
@@ -149,9 +173,14 @@ fn a_panicking_accept_body_propagates_to_the_caller() {
         let e = e.clone();
         thread::spawn(move || e.call(()))
     };
-    let server = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.accept(|()| panic!("boom"))));
+    let server = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        e.accept(|()| panic!("boom"))
+    }));
     assert!(server.is_err());
-    assert!(caller.join().is_err(), "the caller must see the failure too");
+    assert!(
+        caller.join().is_err(),
+        "the caller must see the failure too"
+    );
     // The task is still usable afterwards.
     let ok = {
         let e = e.clone();
@@ -174,7 +203,9 @@ fn all_guards_closed_without_else_is_program_error() {
 fn entries_of_two_tasks_cannot_share_a_select() {
     let (a, b) = (Hub::new(), Hub::new());
     let (ea, eb) = (a.entry::<(), ()>(), b.entry::<(), ()>());
-    let _ = Select::new().accept(&ea, |_, ()| ()).accept(&eb, |_, ()| ());
+    let _ = Select::new()
+        .accept(&ea, |_, ()| ())
+        .accept(&eb, |_, ()| ());
 }
 
 #[test]

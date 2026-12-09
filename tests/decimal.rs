@@ -13,17 +13,25 @@ fn exact_decimal_arithmetic() {
     assert_eq!(Money::lit("19.99") * 3, Money::lit("59.97"));
     assert_eq!(Money::lit("10.00") / 3, Money::lit("3.33")); // truncates
     assert_eq!(Money::lit("-10.00") / 3, Money::lit("-3.33"));
-    let total: Money = ["1.25", "2.50", "3.75"].iter().map(|s| s.parse::<Money>().unwrap()).sum();
+    let total: Money = ["1.25", "2.50", "3.75"]
+        .iter()
+        .map(|s| s.parse::<Money>().unwrap())
+        .sum();
     assert_eq!(total, Money::lit("7.50"));
 }
 
 #[test]
 fn parsing_is_exact_and_ada_style() {
-    assert_eq!(Money::parse("1_000_000.5").unwrap().to_string(), "1000000.50");
+    assert_eq!(
+        Money::parse("1_000_000.5").unwrap().to_string(),
+        "1000000.50"
+    );
     assert_eq!(Money::parse("+7").unwrap().raw(), 700);
     assert_eq!(Money::parse("-0.05").unwrap().raw(), -5);
     assert_eq!(Money::parse("1.234"), Err(DecimalError::TooPrecise));
-    for bad in ["", "-", ".5", "5.", "1..2", "1__0", "_1", "1_", "1e3", "abc", "1.2.3"] {
+    for bad in [
+        "", "-", ".5", "5.", "1..2", "1__0", "_1", "1_", "1e3", "abc", "1.2.3",
+    ] {
         assert_eq!(Money::parse(bad), Err(DecimalError::Syntax), "{bad:?}");
     }
     assert_eq!(Money::parse("9999999999.99").unwrap(), Money::MAX);
@@ -32,13 +40,22 @@ fn parsing_is_exact_and_ada_style() {
 
 #[test]
 fn bounds_and_overflow() {
-    assert_eq!(Money::MAX.checked_add(Money::DELTA), Err(DecimalError::Overflow));
-    assert_eq!(Money::MIN.checked_sub(Money::DELTA), Err(DecimalError::Overflow));
+    assert_eq!(
+        Money::MAX.checked_add(Money::DELTA),
+        Err(DecimalError::Overflow)
+    );
+    assert_eq!(
+        Money::MIN.checked_sub(Money::DELTA),
+        Err(DecimalError::Overflow)
+    );
     assert_eq!(Money::DELTA.to_string(), "0.01");
     assert!(std::panic::catch_unwind(|| Money::MAX + Money::DELTA).is_err());
     assert_eq!(Money::from_int(5).unwrap(), Money::lit("5"));
     assert_eq!(Money::from_int(10_000_000_000), Err(DecimalError::Overflow));
-    assert_eq!(Money::lit("1.00").checked_div_int(0), Err(DecimalError::DivisionByZero));
+    assert_eq!(
+        Money::lit("1.00").checked_div_int(0),
+        Err(DecimalError::DivisionByZero)
+    );
     assert_eq!(Money::lit("-12.99").trunc(), -12);
 }
 
@@ -59,7 +76,10 @@ fn multiplication_and_division_choose_their_result_type() {
     assert_eq!(per_kg, Money::lit("7.99"));
     let per_kg: Money = price.div_round(kg).unwrap();
     assert_eq!(per_kg, Money::lit("8.00"));
-    assert_eq!(price.div::<9, 3, 12, 2>(Qty::ZERO), Err(DecimalError::DivisionByZero));
+    assert_eq!(
+        price.div::<9, 3, 12, 2>(Qty::ZERO),
+        Err(DecimalError::DivisionByZero)
+    );
 
     // Half away from zero, both signs.
     let half = Decimal::<4, 3>::lit("0.005");

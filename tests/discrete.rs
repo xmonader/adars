@@ -26,7 +26,10 @@ fn check_contract<T: Discrete + core::fmt::Debug>() {
         assert_eq!(v.index(), i);
         assert_eq!(T::from_index(i), Some(*v));
     }
-    assert!(all.windows(2).all(|w| w[0] < w[1]), "Ord disagrees with index");
+    assert!(
+        all.windows(2).all(|w| w[0] < w[1]),
+        "Ord disagrees with index"
+    );
     assert_eq!(T::from_index(T::COUNT), None);
 }
 
@@ -59,7 +62,10 @@ fn ranges_are_inclusive_and_reversible() {
     let week: Vec<_> = Day::Mon.to(Day::Fri).collect();
     assert_eq!(week, [Day::Mon, Day::Tue, Day::Wed, Day::Thu, Day::Fri]);
     assert_eq!(Day::Fri.to(Day::Mon).count(), 0);
-    assert_eq!(Day::Sat.to(Day::Sun).rev().collect::<Vec<_>>(), [Day::Sun, Day::Sat]);
+    assert_eq!(
+        Day::Sat.to(Day::Sun).rev().collect::<Vec<_>>(),
+        [Day::Sun, Day::Sat]
+    );
     assert_eq!(Day::range().len(), 7);
     assert!(Day::Mon.to(Day::Fri).contains(Day::Wed));
     assert!(!Day::Mon.to(Day::Fri).contains(Day::Sat));
@@ -84,19 +90,27 @@ fn darray_indexing_and_slices() {
     assert_eq!(hours.slice(Day::Mon.to(Day::Fri)), &[8; 5]);
     assert_eq!(hours.slice(Day::Sun.to(Day::Mon)), &[] as &[u32]);
     assert_eq!(hours.iter().map(|(_, h)| *h).sum::<u32>(), 43);
-    let weekend: Vec<_> = hours.iter().filter(|(d, _)| *d >= Day::Sat).map(|(d, _)| d).collect();
+    let weekend: Vec<_> = hours
+        .iter()
+        .filter(|(d, _)| *d >= Day::Sat)
+        .map(|(d, _)| d)
+        .collect();
     assert_eq!(weekend, [Day::Sat, Day::Sun]);
 
     let doubled = hours.map(|h| h * 2);
     assert_eq!(doubled[Day::Sat], 6);
-    assert_eq!(format!("{:?}", DArray::<Light, u8, 2>::filled(1)), "{Red: 1, Green: 1}");
+    assert_eq!(
+        format!("{:?}", DArray::<Light, u8, 2>::filled(1)),
+        "{Red: 1, Green: 1}"
+    );
 }
 
 #[test]
 fn darray_two_dimensional() {
     type Row = RangedU8<1, 3>;
     type Col = RangedU8<1, 4>;
-    let grid = DArray::<(Row, Col), u32, 12>::from_fn(|(r, c)| r.get() as u32 * 10 + c.get() as u32);
+    let grid =
+        DArray::<(Row, Col), u32, 12>::from_fn(|(r, c)| r.get() as u32 * 10 + c.get() as u32);
     assert_eq!(grid[(Row::lit::<2>(), Col::lit::<3>())], 23);
     assert_eq!(grid.as_slice()[0], 11);
     assert_eq!(grid.as_slice()[11], 34);

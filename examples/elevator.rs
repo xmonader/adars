@@ -13,7 +13,9 @@
 use std::sync::Arc;
 use std::thread;
 
-use adars::{invariant, layout, post, pre, BitField, DArray, Decimal, Discrete, ModU8, Protected, RangedI8};
+use adars::{
+    BitField, DArray, Decimal, Discrete, ModU8, Protected, RangedI8, invariant, layout, post, pre,
+};
 
 type Floor = RangedI8<-2, 10>; // two basement levels, ground, ten floors
 const FLOORS: usize = 13;
@@ -73,6 +75,10 @@ impl Car {
             std::cmp::Ordering::Less => Direction::Down,
             std::cmp::Ordering::Equal => Direction::Idle,
         };
+        println!(
+            "  moving {:?} {floors} floor(s) to {target}",
+            self.direction
+        );
         self.floor = target;
         self.energy += KWH_PER_FLOOR * floors;
         self.trips += 1;
@@ -149,10 +155,16 @@ fn main() {
     }
     panel.join().unwrap();
 
-    println!("served every call; floors visited: {}", Floor::range().len());
+    println!(
+        "served every call; floors visited: {}",
+        Floor::range().len()
+    );
     println!("total energy: {} kWh", car.energy);
 
     // An invalid register from the bus is rejected, not trusted.
     let corrupt = 0b0000_0000_0011_1111; // floor code 15 and direction 3
-    println!("corrupt register: {:?}", StatusRegister::from_bits(corrupt).unwrap_err().to_string());
+    println!(
+        "corrupt register: {:?}",
+        StatusRegister::from_bits(corrupt).unwrap_err().to_string()
+    );
 }

@@ -6,7 +6,14 @@ type Temp = RangedI32<-40, 60>;
 #[test]
 fn construction_checks_the_range() {
     assert_eq!(Percent::new(100).unwrap(), 100);
-    assert_eq!(Percent::new(101), Err(RangeError { value: 101, min: 0, max: 100 }));
+    assert_eq!(
+        Percent::new(101),
+        Err(RangeError {
+            value: 101,
+            min: 0,
+            max: 100
+        })
+    );
     assert!(Temp::new(-41).is_err());
     assert_eq!(Temp::try_from(-40).unwrap(), Temp::FIRST);
     assert!(Temp::contains(60) && !Temp::contains(61));
@@ -60,7 +67,10 @@ fn image_and_value() {
     assert_eq!(format!("{t:>4}"), "  -7");
     assert_eq!(format!("{t:?}"), "RangedI32<-40, 60>(-7)");
     assert_eq!("55".parse::<Temp>().unwrap(), 55);
-    assert!(matches!("99".parse::<Temp>(), Err(ParseRangedError::Range(_))));
+    assert!(matches!(
+        "99".parse::<Temp>(),
+        Err(ParseRangedError::Range(_))
+    ));
     assert!(matches!("x".parse::<Temp>(), Err(ParseRangedError::Int(_))));
 }
 

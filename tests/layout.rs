@@ -1,7 +1,7 @@
 // Binary literals are grouped by field, not by nibble.
 #![allow(clippy::unusual_byte_groupings)]
 
-use adars::{layout, BitField, LayoutError, ModU8, RangedI8, RangedU8};
+use adars::{BitField, LayoutError, ModU8, RangedI8, RangedU8, layout};
 
 /// Ada: `for Mode use (Idle => 0, Run => 1, Sleep => 4);`
 #[derive(Clone, Copy, Debug, PartialEq, BitField)]
@@ -69,12 +69,19 @@ fn invalid_bits_are_rejected() {
     // mode code 2 has no variant
     assert_eq!(
         Status::from_bits(0b0000_0000_0001_0_010),
-        Err(LayoutError { record: "Status", field: "mode", raw: 2 })
+        Err(LayoutError {
+            record: "Status",
+            field: "mode",
+            raw: 2
+        })
     );
     // prio 0 is outside 1..=9
     let e = Status::from_bits(0).unwrap_err();
     assert_eq!((e.field, e.raw), ("prio", 0));
-    assert_eq!(e.to_string(), "invalid bits 0x0 for field `prio` of `Status`");
+    assert_eq!(
+        e.to_string(),
+        "invalid bits 0x0 for field `prio` of `Status`"
+    );
     // prio 12 is outside 1..=9
     assert_eq!(Status::from_bits(0b1100_0000).unwrap_err().field, "prio");
 }

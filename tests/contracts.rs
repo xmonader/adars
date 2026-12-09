@@ -29,7 +29,10 @@ fn pre_and_post_on_free_functions() {
         div(1, 0);
     })
     .unwrap();
-    assert_eq!(msg, "precondition failed in `div`: b != 0 (division by zero)");
+    assert_eq!(
+        msg,
+        "precondition failed in `div`: b != 0 (division by zero)"
+    );
 }
 
 #[post(result >= 10, "always at least ten")]
@@ -47,7 +50,10 @@ fn post_checks_early_returns() {
         buggy(3);
     })
     .unwrap();
-    assert!(msg.starts_with("postcondition failed in `buggy`: result >= 10"), "{msg}");
+    assert!(
+        msg.starts_with("postcondition failed in `buggy`: result >= 10"),
+        "{msg}"
+    );
 }
 
 #[post(result.as_ref().map_or(true, |n| *n % 2 == 0))]
@@ -71,7 +77,10 @@ struct Stack {
 impl Stack {
     #[pre(cap > 0)]
     pub fn new(cap: usize) -> Self {
-        Stack { items: Vec::new(), cap }
+        Stack {
+            items: Vec::new(),
+            cap,
+        }
     }
 
     #[pre(!self.is_full(), "push on a full stack")]
@@ -137,7 +146,10 @@ fn invariant_and_method_contracts() {
         s.push(3);
     })
     .unwrap();
-    assert_eq!(msg, "precondition failed in `push`: !self.is_full() (push on a full stack)");
+    assert_eq!(
+        msg,
+        "precondition failed in `push`: !self.is_full() (push on a full stack)"
+    );
 
     let msg = panic_msg(|| Stack::new(1).overfill()).unwrap();
     assert_eq!(
@@ -154,11 +166,13 @@ fn invariant_and_method_contracts() {
     .unwrap();
     assert!(msg.contains("on exit from `with_cap`"), "{msg}");
 
-    assert!(panic_msg(|| {
-        Stack::new(0);
-    })
-    .unwrap()
-    .contains("cap > 0"));
+    assert!(
+        panic_msg(|| {
+            Stack::new(0);
+        })
+        .unwrap()
+        .contains("cap > 0")
+    );
 }
 
 /// The precondition runs before `old(..)` is captured, so a violated
@@ -212,10 +226,12 @@ fn awkward_signatures() {
     assert_eq!(apply(&[1, 2], |x| x * 10), [10, 20]);
     const F5: u64 = factorial(5);
     assert_eq!(F5, 120);
-    assert!(panic_msg(|| {
-        factorial(25);
-    })
-    .is_some());
+    assert!(
+        panic_msg(|| {
+            factorial(25);
+        })
+        .is_some()
+    );
 }
 
 fn one() -> u8 {
@@ -247,7 +263,11 @@ fn regressions() {
     let mut w = WithConst { v: 0 };
     w.bump();
     assert_eq!((WithConst::F)(), 1);
-    assert!(panic_msg(move || w.bump()).unwrap().contains("on exit from `bump`"));
+    assert!(
+        panic_msg(move || w.bump())
+            .unwrap()
+            .contains("on exit from `bump`")
+    );
     // `&&` must survive message cleanup.
     assert_eq!(
         panic_msg(|| {
