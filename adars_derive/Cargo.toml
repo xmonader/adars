@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.86"
 license = "MIT OR Apache-2.0"
-description = "Derive macros for the adars crate."
+description = "Procedural macros for the adars crate: contracts, Discrete and BitField derives, #[layout] and distinct!."
+readme = "README.md"
+keywords = ["ada", "contracts", "derive"]
+categories = ["rust-patterns", "development-tools::procedural-macro-helpers"]
 
 [lib]
 proc-macro = true

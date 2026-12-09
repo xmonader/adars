@@ -8,22 +8,29 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.86"
 license = "MIT OR Apache-2.0"
-description = "Ada's best ideas for Rust: range-constrained subtypes, discrete types, arrays indexed by any discrete type, predicates and protected objects."
-keywords = ["ada", "ranged", "bounded", "safety", "concurrency"]
-categories = ["rust-patterns", "no-std", "concurrency"]
+description = "Ada's best ideas for Rust: ranged, modular, decimal and distinct types, discrete-indexed arrays, contracts provable with Kani, representation clauses, protected objects and rendezvous."
+readme = "README.md"
+keywords = ["ada", "ranged", "contracts", "safety", "concurrency"]
+categories = ["rust-patterns", "no-std", "concurrency", "development-tools::testing"]
+include = ["src/**/*.rs", "tests/**/*.rs", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
+
+[package.metadata.docs.rs]
+features = ["std", "derive"]
 
 [features]
 default = ["std", "derive"]
-# `Protected<T>` needs threads; everything else is `no_std`.
+# `Protected`, rendezvous (`Hub`, `Entry`, `Select`) and `Periodic` need
+# threads; everything else is `no_std`.
 std = []
-# `#[derive(Discrete)]` and the contract attributes `#[pre]`, `#[post]`, `#[invariant]`.
+# The derives (`Discrete`, `BitField`), `#[layout]`, `distinct!` and the
+# contract attributes `#[pre]`, `#[post]`, `#[invariant]`.
 derive = ["dep:adars_derive"]
 # Ada's `pragma Assertion_Policy (Ignore)`: contracts compile to nothing.
 assertion-policy-ignore = ["adars_derive?/assertion-policy-ignore"]
 # Emit contracts as Kani function contracts too, for
 # `cargo kani --features adars/kani -Z function-contracts`. Off by default, so
 # ordinary builds see no `cfg(kani)` attributes at all.
-kani = ["adars_derive?/kani"]
+kani = ["derive", "adars_derive/kani"]
 
 [lints.rust]
 # `cfg(kani)` is set by the Kani verifier for the harnesses in src/proofs.rs.
