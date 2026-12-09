@@ -345,3 +345,50 @@ fn protected_poison_wakes_waiters() {
     );
     waiter.join().unwrap();
 }
+
+/// A refused `try_call` must return at once, not after another caller's
+/// accept body finishes. The race (the call queues while the server is
+/// waiting, then the server takes a different entry) is hit in some rounds
+/// only, so the test runs many.
+#[test]
+#[cfg_attr(miri, ignore = "timing")]
+fn refused_try_call_does_not_wait_for_another_accept_body() {
+    use std::sync::Barrier;
+    const ROUNDS: usize = 25;
+    const BODY: Duration = Duration::from_millis(150);
+    let hub = Hub::new();
+    let a = hub.entry::<(), ()>();
+    let b = hub.entry::<(), ()>();
+    let (a2, b2) = (a.clone(), b.clone());
+    let server = thread::spawn(move || {
+        let _hub = hub;
+        let mut b_calls = 0;
+        while b_calls < ROUNDS {
+            let r = Select::new()
+                .accept(&b, |_, ()| thread::sleep(BODY))
+                .accept(&a, |_, ()| ())
+                .run();
+            if r == Selected::Accepted(0) {
+                b_calls += 1;
+            }
+        }
+    });
+    let mut worst = Duration::ZERO;
+    for _ in 0..ROUNDS {
+        thread::sleep(Duration::from_millis(10)); // let the server block in select
+        let bar = Arc::new(Barrier::new(2));
+        let (bb, b3) = (bar.clone(), b2.clone());
+        let caller = thread::spawn(move || {
+            bb.wait();
+            b3.call(()).unwrap();
+        });
+        bar.wait();
+        let t = Instant::now();
+        if a2.try_call(()).is_err() {
+            worst = worst.max(t.elapsed());
+        }
+        caller.join().unwrap();
+    }
+    server.join().unwrap();
+    assert!(worst < BODY / 2, "a refused try_call blocked for {worst:?}");
+}

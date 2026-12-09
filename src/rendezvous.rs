@@ -639,6 +639,11 @@ impl<'a, S: 'a> Select<'a, S> {
                     st.waiting.swap_remove(p);
                 }
             }
+            // A conditional or expired timed caller stays queued only while
+            // the server is marked as waiting. Now that the marks are gone,
+            // wake such callers so they withdraw at once, instead of sleeping
+            // until some later, unrelated notification (possibly never).
+            shared.wake.notify_all();
         }
     }
 }
