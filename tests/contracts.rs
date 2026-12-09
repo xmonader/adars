@@ -217,3 +217,43 @@ fn awkward_signatures() {
     })
     .is_some());
 }
+
+fn one() -> u8 {
+    1
+}
+
+pub struct WithConst {
+    v: u32,
+}
+
+/// Regression: an associated const with a function-pointer type and a block
+/// value is not a method, and must not be parsed as one.
+#[invariant(self.v < 100)]
+impl WithConst {
+    pub const F: fn() -> u8 = { one };
+
+    pub fn bump(&mut self) {
+        self.v += 60;
+    }
+}
+
+#[pre(a > 0 && b > 0)]
+fn both(a: u32, b: u32) -> u32 {
+    a + b
+}
+
+#[test]
+fn regressions() {
+    let mut w = WithConst { v: 0 };
+    w.bump();
+    assert_eq!((WithConst::F)(), 1);
+    assert!(panic_msg(move || w.bump()).unwrap().contains("on exit from `bump`"));
+    // `&&` must survive message cleanup.
+    assert_eq!(
+        panic_msg(|| {
+            both(0, 1);
+        })
+        .unwrap(),
+        "precondition failed in `both`: a > 0 && b > 0"
+    );
+}

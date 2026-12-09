@@ -46,6 +46,16 @@ fn is_punct(tt: &TokenTree, c: char) -> bool {
     matches!(tt, TokenTree::Punct(p) if p.as_char() == c)
 }
 
+/// Whether `tokens[i]` is the `fn` keyword of a function item: followed by
+/// a name, unlike the `fn` of a function-pointer type such as `fn() -> u8`.
+fn is_fn_keyword(tokens: &[TokenTree], i: usize) -> bool {
+    is_ident(&tokens[i], "fn") && matches!(tokens.get(i + 1), Some(TokenTree::Ident(_)))
+}
+
+fn has_fn_item(tokens: &[TokenTree]) -> bool {
+    (0..tokens.len()).any(|i| is_fn_keyword(tokens, i))
+}
+
 fn to_stream(tokens: impl IntoIterator<Item = TokenTree>) -> TokenStream {
     tokens.into_iter().collect()
 }
@@ -62,7 +72,7 @@ pub fn error(msg: &str) -> TokenStream {
 /// spaces trimmed.
 fn pretty(ts: &TokenStream) -> String {
     let mut s = ts.to_string();
-    for (from, to) in [(" . ", "."), (" (", "("), ("( ", "("), (" )", ")"), (" [", "["), (" ,", ","), ("& ", "&"), (" :: ", "::"), ("! ", "!")] {
+    for (from, to) in [(" . ", "."), (" (", "("), ("( ", "("), (" )", ")"), (" [", "["), (" ,", ","), ("& self", "&self"), ("& mut ", "&mut "), (" :: ", "::"), ("! ", "!")] {
         s = s.replace(from, to);
     }
     s
@@ -169,7 +179,7 @@ fn split_fn(item: TokenStream) -> Result<(FnItem, Vec<(Kind, TokenStream)>), Str
         if is_ident(&tt, "const") {
             is_const = true;
         }
-        let is_fn = is_ident(&tt, "fn");
+        let is_fn = is_ident(&tt, "fn") && matches!(iter.peek(), Some(TokenTree::Ident(_)));
         head.push(tt);
         if is_fn {
             match iter.next() {
@@ -362,7 +372,7 @@ fn split_items(body: TokenStream) -> Vec<Tokens> {
             TokenTree::Punct(p) => p.as_char() == ';',
             TokenTree::Group(g) => {
                 g.delimiter() == Delimiter::Brace
-                    && cur.iter().any(|t| is_ident(t, "fn") || is_punct(t, '!'))
+                    && (has_fn_item(&cur) || cur.iter().any(|t| is_punct(t, '!')))
                     && !prev_hash
             }
             _ => false,
@@ -422,8 +432,8 @@ pub fn expand_invariant(args: TokenStream, item: TokenStream) -> Result<TokenStr
 
     let mut new_body = Tokens::new();
     for item in split_items(body.stream()) {
-        let is_pub_fn = item.iter().any(|t| is_ident(t, "fn"))
-            && item.iter().take_while(|t| !is_ident(t, "fn")).any(|t| is_ident(t, "pub"))
+        let fn_pos = (0..item.len()).find(|&i| is_fn_keyword(&item, i));
+        let is_pub_fn = fn_pos.is_some_and(|p| item[..p].iter().any(|t| is_ident(t, "pub")))
             && matches!(item.last(), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace);
         if IGNORE || !is_pub_fn {
             new_body.extend(item);
