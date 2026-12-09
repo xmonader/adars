@@ -63,7 +63,11 @@ impl Hub {
     pub fn new() -> Self {
         Hub {
             shared: Arc::new(Shared {
-                state: Mutex::new(HubState { closed: false, waiting: Vec::new(), next_id: 0 }),
+                state: Mutex::new(HubState {
+                    closed: false,
+                    waiting: Vec::new(),
+                    next_id: 0,
+                }),
                 wake: Condvar::new(),
             }),
         }
@@ -74,7 +78,11 @@ impl Hub {
         let mut st = self.shared.lock();
         let id = st.next_id;
         st.next_id += 1;
-        Entry { shared: self.shared.clone(), id, queue: Arc::new(Mutex::new(VecDeque::new())) }
+        Entry {
+            shared: self.shared.clone(),
+            id,
+            queue: Arc::new(Mutex::new(VecDeque::new())),
+        }
     }
 }
 
@@ -126,13 +134,20 @@ pub struct Entry<I, O> {
 
 impl<I, O> Clone for Entry<I, O> {
     fn clone(&self) -> Self {
-        Entry { shared: self.shared.clone(), id: self.id, queue: self.queue.clone() }
+        Entry {
+            shared: self.shared.clone(),
+            id: self.id,
+            queue: self.queue.clone(),
+        }
     }
 }
 
 impl<I, O> fmt::Debug for Entry<I, O> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Entry").field("id", &self.id).field("count", &self.count()).finish()
+        f.debug_struct("Entry")
+            .field("id", &self.id)
+            .field("count", &self.count())
+            .finish()
     }
 }
 
@@ -197,7 +212,11 @@ impl<I, O> Entry<I, O> {
     /// A timed entry call: give up if the call is not *accepted* within
     /// `timeout`. A call already accepted runs to completion.
     pub fn call_timeout(&self, input: I, timeout: Duration) -> Result<O, CallError<I>> {
-        self.call_with(input, Mode::Until(Instant::now() + timeout))
+        // A timeout too large to represent means no deadline.
+        match Instant::now().checked_add(timeout) {
+            Some(deadline) => self.call_with(input, Mode::Until(deadline)),
+            None => self.call_with(input, Mode::Block),
+        }
     }
 
     /// A timed entry call with an absolute deadline.
@@ -219,7 +238,9 @@ impl<I, O> Entry<I, O> {
         if matches!(mode, Mode::Conditional) && !st.waiting.contains(&self.id) {
             return Err(CallError::NotReady(input));
         }
-        let slot = Arc::new(Slot { state: Mutex::new(SlotState::Queued(input)) });
+        let slot = Arc::new(Slot {
+            state: Mutex::new(SlotState::Queued(input)),
+        });
         self.queue().push_back(slot.clone());
         self.shared.wake.notify_all();
 
@@ -234,13 +255,24 @@ impl<I, O> Entry<I, O> {
                         panic!("the accept body of this entry call panicked");
                     }
                     SlotState::Queued(input) => {
-                        let expired = matches!(mode, Mode::Until(d) if Instant::now() >= d);
-                        if st.closed || expired {
+                        // A conditional call, or a timed call past its deadline,
+                        // stays only while the server is blocked on this entry:
+                        // the server then takes a queued call in the same
+                        // critical section that clears its waiting mark, so once
+                        // the mark is gone with the call still queued, the call
+                        // was not accepted in time. `call_timeout(_, 0)` thus
+                        // behaves like `try_call`, as `or delay 0.0` does in Ada.
+                        let must_be_taken_now = match mode {
+                            Mode::Conditional => true,
+                            Mode::Until(d) => Instant::now() >= d,
+                            Mode::Block => false,
+                        };
+                        if st.closed || (must_be_taken_now && !st.waiting.contains(&self.id)) {
                             self.queue().retain(|q| !Arc::ptr_eq(q, &slot));
-                            return Err(if st.closed {
-                                CallError::Terminated(input)
-                            } else {
-                                CallError::TimedOut(input)
+                            return Err(match mode {
+                                _ if st.closed => CallError::Terminated(input),
+                                Mode::Conditional => CallError::NotReady(input),
+                                _ => CallError::TimedOut(input),
                             });
                         }
                         *s = SlotState::Queued(input);
@@ -248,11 +280,15 @@ impl<I, O> Entry<I, O> {
                     other => *s = other,
                 }
             }
-            let accepted = matches!(*slot.state(), SlotState::Accepted);
+            let queued = matches!(*slot.state(), SlotState::Queued(_));
             st = match mode {
-                Mode::Until(deadline) if !accepted => {
+                Mode::Until(deadline) if queued && Instant::now() < deadline => {
                     let left = deadline.saturating_duration_since(Instant::now());
-                    self.shared.wake.wait_timeout(st, left).unwrap_or_else(|e| e.into_inner()).0
+                    self.shared
+                        .wake
+                        .wait_timeout(st, left)
+                        .unwrap_or_else(|e| e.into_inner())
+                        .0
                 }
                 _ => self.shared.wake.wait(st).unwrap_or_else(|e| e.into_inner()),
             };
@@ -326,7 +362,9 @@ where
         (self.guard)(state)
     }
     fn take(&mut self) -> bool {
-        let Some(slot) = self.entry.queue().pop_front() else { return false };
+        let Some(slot) = self.entry.queue().pop_front() else {
+            return false;
+        };
         let input = match std::mem::replace(&mut *slot.state(), SlotState::Accepted) {
             SlotState::Queued(input) => input,
             _ => unreachable!("only queued slots are in an entry queue"),
@@ -336,8 +374,15 @@ where
     }
     fn serve(&mut self, state: &mut S) {
         let (slot, input) = self.taken.take().expect("serve follows a successful take");
-        let body = self.body.take().expect("an alternative is served at most once");
-        let completion = Completion { shared: &self.entry.shared, slot, done: false };
+        let body = self
+            .body
+            .take()
+            .expect("an alternative is served at most once");
+        let completion = Completion {
+            shared: &self.entry.shared,
+            slot,
+            done: false,
+        };
         let out = body(state, input);
         completion.finish(out);
     }
@@ -347,6 +392,8 @@ enum Fallback {
     None,
     Else,
     Until(Instant),
+    /// A delay too long to represent: wait without a deadline.
+    Forever,
 }
 
 enum StateRef<'a, S> {
@@ -407,7 +454,11 @@ pub struct Select<'a, S> {
 impl<'a> Select<'a, ()> {
     /// A select whose bodies need no shared state.
     pub fn new() -> Self {
-        Select { state: StateRef::Owned(()), alts: Vec::new(), fallback: Fallback::None }
+        Select {
+            state: StateRef::Owned(()),
+            alts: Vec::new(),
+            fallback: Fallback::None,
+        }
     }
 }
 
@@ -420,11 +471,19 @@ impl Default for Select<'_, ()> {
 impl<'a, S: 'a> Select<'a, S> {
     /// A select whose guards read, and whose bodies update, `state`.
     pub fn with(state: &'a mut S) -> Self {
-        Select { state: StateRef::Borrowed(state), alts: Vec::new(), fallback: Fallback::None }
+        Select {
+            state: StateRef::Borrowed(state),
+            alts: Vec::new(),
+            fallback: Fallback::None,
+        }
     }
 
     /// An open alternative: `or accept E (X) do ... end;`.
-    pub fn accept<I: 'a, O: 'a>(self, entry: &'a Entry<I, O>, body: impl FnOnce(&mut S, I) -> O + 'a) -> Self {
+    pub fn accept<I: 'a, O: 'a>(
+        self,
+        entry: &'a Entry<I, O>,
+        body: impl FnOnce(&mut S, I) -> O + 'a,
+    ) -> Self {
         self.when(|_| true, entry, body)
     }
 
@@ -441,7 +500,12 @@ impl<'a, S: 'a> Select<'a, S> {
                 "a select can only accept entries of one task (Hub)"
             );
         }
-        self.alts.push(Box::new(Accept { entry, guard, body: Some(body), taken: None }));
+        self.alts.push(Box::new(Accept {
+            entry,
+            guard,
+            body: Some(body),
+            taken: None,
+        }));
         self
     }
 
@@ -453,7 +517,10 @@ impl<'a, S: 'a> Select<'a, S> {
 
     /// `or delay D`: give up after `timeout`.
     pub fn or_delay(mut self, timeout: Duration) -> Self {
-        self.fallback = Fallback::Until(Instant::now() + timeout);
+        self.fallback = match Instant::now().checked_add(timeout) {
+            Some(deadline) => Fallback::Until(deadline),
+            None => Fallback::Forever,
+        };
         self
     }
 
@@ -470,7 +537,9 @@ impl<'a, S: 'a> Select<'a, S> {
             StateRef::Borrowed(s) => s,
             StateRef::Owned(s) => s,
         };
-        let open: Vec<usize> = (0..self.alts.len()).filter(|&i| self.alts[i].is_open(state)).collect();
+        let open: Vec<usize> = (0..self.alts.len())
+            .filter(|&i| self.alts[i].is_open(state))
+            .collect();
 
         let Some(shared) = self.alts.first().map(|a| a.shared().clone()) else {
             return match self.fallback {
@@ -479,11 +548,18 @@ impl<'a, S: 'a> Select<'a, S> {
                     crate::periodic::delay_until(deadline);
                     Selected::TimedOut
                 }
-                Fallback::None => panic!("select with no alternatives and no else or delay (Program_Error)"),
+                Fallback::Forever => loop {
+                    std::thread::sleep(Duration::from_secs(3600));
+                },
+                Fallback::None => {
+                    panic!("select with no alternatives and no else or delay (Program_Error)")
+                }
             };
         };
         if open.is_empty() && matches!(self.fallback, Fallback::None) {
-            panic!("select: every alternative is closed and there is no else or delay (Program_Error)");
+            panic!(
+                "select: every alternative is closed and there is no else or delay (Program_Error)"
+            );
         }
 
         let mut st = shared.lock();
@@ -499,14 +575,18 @@ impl<'a, S: 'a> Select<'a, S> {
                 Fallback::Else => return Selected::Else,
                 Fallback::Until(d) if Instant::now() >= d => return Selected::TimedOut,
                 Fallback::Until(d) => Some(d),
-                Fallback::None => None,
+                Fallback::None | Fallback::Forever => None,
             };
             let ids: Vec<usize> = open.iter().map(|&i| self.alts[i].id()).collect();
             st.waiting.extend(&ids);
             st = match deadline {
                 Some(d) => {
                     let left = d.saturating_duration_since(Instant::now());
-                    shared.wake.wait_timeout(st, left).unwrap_or_else(|e| e.into_inner()).0
+                    shared
+                        .wake
+                        .wait_timeout(st, left)
+                        .unwrap_or_else(|e| e.into_inner())
+                        .0
                 }
                 None => shared.wake.wait(st).unwrap_or_else(|e| e.into_inner()),
             };

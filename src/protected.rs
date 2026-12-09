@@ -53,13 +53,16 @@ impl<T> Protected<T> {
     }
 
     fn lock(&self) -> MutexGuard<'_, T> {
-        self.state.lock().expect("protected object poisoned by an earlier panic")
+        self.state
+            .lock()
+            .expect("protected object poisoned by an earlier panic")
     }
 
-    fn finish<R>(&self, guard: MutexGuard<'_, T>, result: R) -> R {
-        drop(guard);
-        self.changed.notify_all();
-        result
+    /// Wakes every waiter when dropped, after the lock is released, even if
+    /// the operation panicked. A waiter then sees the poisoned lock and
+    /// panics too instead of waiting forever.
+    fn notifier(&self) -> Notify<'_> {
+        Notify(&self.changed)
     }
 
     /// A protected function: read the state.
@@ -70,21 +73,21 @@ impl<T> Protected<T> {
     /// A protected procedure: change the state, then wake waiting entries so
     /// they check their barriers again.
     pub fn procedure<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+        let _notify = self.notifier();
         let mut guard = self.lock();
-        let result = f(&mut guard);
-        self.finish(guard, result)
+        f(&mut guard)
     }
 
     /// A protected entry: block until `barrier` holds, then run `body` under
     /// the same lock, so the barrier still holds when `body` starts.
     pub fn entry<R>(&self, barrier: impl Fn(&T) -> bool, body: impl FnOnce(&mut T) -> R) -> R {
+        let _notify = self.notifier();
         let guard = self.lock();
         let mut guard = self
             .changed
             .wait_while(guard, |s| !barrier(s))
             .expect("protected object poisoned by an earlier panic");
-        let result = body(&mut guard);
-        self.finish(guard, result)
+        body(&mut guard)
     }
 
     /// A timed entry call: like [`entry`](Self::entry), but returns `None`
@@ -95,6 +98,7 @@ impl<T> Protected<T> {
         barrier: impl Fn(&T) -> bool,
         body: impl FnOnce(&mut T) -> R,
     ) -> Option<R> {
+        let _notify = self.notifier();
         let guard = self.lock();
         let (mut guard, _) = self
             .changed
@@ -103,8 +107,7 @@ impl<T> Protected<T> {
         if !barrier(&guard) {
             return None;
         }
-        let result = body(&mut guard);
-        Some(self.finish(guard, result))
+        Some(body(&mut guard))
     }
 
     /// A timed entry call with an absolute deadline: Ada's `delay until`.
@@ -120,23 +123,39 @@ impl<T> Protected<T> {
 
     /// A conditional entry call: run `body` only if `barrier` holds now,
     /// otherwise return `None` at once.
-    pub fn try_entry<R>(&self, barrier: impl Fn(&T) -> bool, body: impl FnOnce(&mut T) -> R) -> Option<R> {
+    pub fn try_entry<R>(
+        &self,
+        barrier: impl Fn(&T) -> bool,
+        body: impl FnOnce(&mut T) -> R,
+    ) -> Option<R> {
+        let _notify = self.notifier();
         let mut guard = self.lock();
         if !barrier(&guard) {
             return None;
         }
-        let result = body(&mut guard);
-        Some(self.finish(guard, result))
+        Some(body(&mut guard))
     }
 
     /// Exclusive access with no locking, given `&mut self`.
     pub fn get_mut(&mut self) -> &mut T {
-        self.state.get_mut().expect("protected object poisoned by an earlier panic")
+        self.state
+            .get_mut()
+            .expect("protected object poisoned by an earlier panic")
     }
 
     /// Take the state out.
     pub fn into_inner(self) -> T {
-        self.state.into_inner().expect("protected object poisoned by an earlier panic")
+        self.state
+            .into_inner()
+            .expect("protected object poisoned by an earlier panic")
+    }
+}
+
+struct Notify<'a>(&'a Condvar);
+
+impl Drop for Notify<'_> {
+    fn drop(&mut self) {
+        self.0.notify_all();
     }
 }
 
