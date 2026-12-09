@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>adars</title>
+<meta name="claude:search" content="Project site for adars, a zero-dependency Rust library that brings Ada's range types, contracts, distinct types, decimals and tasking to Rust. Every feature shows a plain-Rust bug next to the adars version where the compiler or a named panic catches it. Styled like an instrument panel: white ground, one safety green, a dial in the hero.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a maintenance engineer explaining an inspection placard: plain, specific, no sales words.
+   IDEA: every feature is a gauge; the needle is held inside its legal band, and the bug is what happens without the band.
+   PICTURE: a dial with a green legal band 1 to 12, a needle pushed against a limit stop, a dashed needle at 13 marked rejected.
+   COLOUR: white ground, near-black ink, one safety green for "caught", grey as the support tone; the night theme is the same two colours on green-black.
+   TYPE: Barlow Semi Condensed for headings (instrument lettering), IBM Plex Sans for text, IBM Plex Mono for code.
+   LAYOUT: left-aligned; each feature is text beside code on desktop and stacked on phones; code in bordered, scrollable panels. */
+*{box-sizing:border-box;min-width:0}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0d1310);--ink:light-dark(#12171a,#e8efe9);--mute:light-dark(#4d5a55,#9db0a5);
+--line:light-dark(#cfd6d2,#2a3a32);--panel:light-dark(#f3f5f3,#141d18);--sig:light-dark(#0b7a3b,#46d37f);
+--sigbg:light-dark(#e3f4e9,#12301f);--bugbg:light-dark(#ececec,#1b221e);
+--k:light-dark(#8a2b6b,#e59ac5);--s:light-dark(#0b6b34,#8fe0a8);--c:light-dark(#66736d,#8a9d92);--n:light-dark(#1b5fa8,#8cbcf0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16.5px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sig)}
+h1,h2,h3{font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(56px,12vw,104px);letter-spacing:-.01em}
+h2{font-size:clamp(32px,5vw,44px)}
+h3{font-size:24px}
+p{margin:0 0 1em;max-width:62ch}
+code{font:400 .92em "IBM Plex Mono",ui-monospace,monospace;background:var(--panel);padding:.05em .3em;border-radius:3px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+nav .wrap{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+nav b{font:700 22px "Barlow Semi Condensed",sans-serif;margin-right:8px}
+nav a{color:var(--ink);text-decoration:none;font-size:15px;padding:2px 0;border-bottom:2px solid transparent}
+nav a:hover{border-color:var(--sig)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.hero{padding:40px 0 32px;border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:center}
+@media(min-width:760px){.hero .wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.lede{font-size:19px;max-width:44ch}
+.facts{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:20px 0}
+.facts li{border:1px solid var(--line);border-radius:4px;padding:3px 10px;font-size:14.5px}
+.btn{display:inline-block;background:var(--sig);color:var(--bg);font-weight:600;padding:10px 18px;border-radius:4px;text-decoration:none}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--ink);margin-left:6px}
+.dial{width:100%;height:auto;max-height:44vh;display:block;margin:0 auto}
+.dial .ticks line{stroke:var(--mute);stroke-width:1.5}
+.dial .track{fill:none;stroke:var(--line);stroke-width:12;stroke-linecap:butt}
+.dial .band{fill:none;stroke:var(--sig);stroke-width:12}
+.dial .stop{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.dial .ghost{stroke:var(--mute);stroke-width:2;stroke-dasharray:4 4}
+.dial .needle line{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.dial .needle{transform-origin:160px 150px;animation:push 3.6s ease-in-out infinite}
+.dial .hub{fill:var(--ink)}
+.dial text{fill:var(--ink);font:500 15px "IBM Plex Sans",sans-serif}
+.dial .type{font:500 17px "IBM Plex Mono",monospace;fill:var(--sig)}
+.dial .bad{fill:var(--mute);font-weight:600}
+@keyframes push{0%,55%,100%{transform:rotate(0)}70%{transform:rotate(6.5deg)}80%{transform:rotate(5deg)}88%{transform:rotate(6.5deg)}}
+@media(prefers-reduced-motion:reduce){.dial .needle{animation:none}html{scroll-behavior:auto}}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:900px){.row{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px}}
+.get{background:var(--sigbg);border-radius:4px;padding:10px 14px}
+.code{display:grid;gap:12px;align-content:start}
+.blk{margin:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);overflow:hidden}
+.blk figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px;font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
+.blk.bug{background:var(--bugbg);border-style:dashed}
+.blk.bug figcaption{color:var(--mute)}
+.blk.ok{border-color:var(--sig)}
+.blk.ok figcaption{background:var(--sigbg);color:var(--sig)}
+.blk.err figcaption{color:var(--sig)}
+.blk.err pre{color:var(--ink)}
+.scroll{overflow-x:auto}
+pre{margin:0;padding:10px 12px;font:400 13.5px/1.55 "IBM Plex Mono",monospace;tab-size:4}
+pre code{background:none;padding:0;font:inherit;white-space:pre}
+.cp{font:500 13px "IBM Plex Sans",sans-serif;background:none;color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:1px 9px;cursor:pointer}
+.tk{color:var(--k)}.ts{color:var(--s)}.tc{color:var(--c);font-style:italic}.tn{color:var(--n)}
+.ladder{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin:20px 0}
+@media(min-width:760px){.ladder{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rung{border:1px solid var(--line);border-radius:4px;padding:14px}
+.rung h3{margin-bottom:.3em}
+.rung small{display:block;color:var(--sig);font-weight:600;font-size:14px;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td code{background:none;padding:0}
+.cta{background:var(--panel)}
+footer{padding:28px 0 48px;color:var(--mute);font-size:15px}
+footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;padding:0;margin:0}
+@media(max-width:600px){body{font-size:16px}.btn.alt{margin:8px 0 0}nav a{font-size:14.5px}nav .wrap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav a,nav b{flex:none;white-space:nowrap}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>adars</b>
+<a href="#ranged">Ranges</a><a href="#distinct">Distinct</a><a href="#contracts">Contracts</a><a href="#decimal">Decimal</a><a href="#modular">Modular</a><a href="#discrete">Arrays</a><a href="#subtype">Subtypes</a><a href="#layout">Bit layout</a><a href="#tasking">Tasking</a><a href="#ladder">Proof</a><a href="#map">Ada table</a><a href="#start">Quick start</a></div></nav>
+
+<header class="hero"><div class="wrap">
+<div>
+<h1>adars</h1>
+<p class="lede">Ada's best ideas as a Rust library. Ada is the language used for avionics, rail and space software, and these ideas are why: a number can be told to stay between 1 and 12, a function can state what it promises, and the checker refuses the rest.</p>
+<ul class="facts"><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>no_std core</li><li>MSRV 1.86</li></ul>
+<a class="btn" href="#start">Quick start</a><a class="btn alt" href="#ranged">See the bugs it catches</a>
+</div>
+<svg class="dial" viewBox="-10 0 380 220" role="img" aria-label="A dial with a green band from 1 to 12. The needle rests against a stop just past 12. A dashed needle at 13 is marked rejected.">
+<g class="ticks"><line x1="66.0" y1="184.2" x2="49.1" y2="190.4"/><line x1="64.6" y1="160.5" x2="42.7" y2="162.8"/><line x1="60.9" y1="136.9" x2="43.0" y2="134.6"/><line x1="66.8" y1="113.8" x2="50.0" y2="107.2"/><line x1="78.1" y1="92.6" x2="63.3" y2="82.3"/><line x1="94.1" y1="74.8" x2="82.2" y2="61.3"/><line x1="113.8" y1="61.3" x2="105.5" y2="45.3"/><line x1="136.2" y1="52.9" x2="132.0" y2="35.4"/><line x1="160.0" y1="50.0" x2="160.0" y2="32.0"/><line x1="183.8" y1="52.9" x2="188.0" y2="35.4"/><line x1="206.2" y1="61.3" x2="214.5" y2="45.3"/><line x1="225.9" y1="74.8" x2="237.8" y2="61.3"/><line x1="238.6" y1="94.9" x2="256.7" y2="82.3"/><line x1="253.2" y1="113.8" x2="270.0" y2="107.2"/><line x1="259.1" y1="136.9" x2="277.0" y2="134.6"/><line x1="259.4" y1="160.9" x2="277.3" y2="162.8"/><line x1="254.0" y1="184.2" x2="270.9" y2="190.4"/></g>
+<path d="M56.6 187.6A110 110 0 1 1 263.4 187.6" class="track"/>
+<path d="M50.7 162.0A110 110 0 0 1 250.1 86.9" class="band"/>
+<line class="stop" x1="246.4" y1="103.8" x2="271.1" y2="90.6"/>
+<line class="ghost" x1="160" y1="150" x2="245.7" y2="116.7"/>
+<g class="needle"><line x1="160" y1="150" x2="235.4" y2="97.2"/></g>
+<circle cx="160" cy="150" r="9" class="hub"/>
+<text x="23" y="169" text-anchor="end" class="lab">1</text>
+<text x="272" y="71" class="lab">12</text>
+<text x="289" y="115" class="lab bad">13 rejected</text>
+<text x="160" y="188" text-anchor="middle" class="type">RangedU8&lt;1, 12&gt;</text>
+<text x="160" y="208" text-anchor="middle" class="lab">legal band 1 to 12</text>
+</svg>
+</div></header>
+
+<main class="wrap">
+<section id="intro"><div class="row"><div class="txt"><h2>What goes wrong, and what catches it</h2></div><div>
+<p>Rust already stops memory errors. It does not stop a month of 13, metres added to feet, a balance above its limit, or a hardware register with a mode that does not exist. These are the bugs that Ada's designers built the language to catch.</p>
+<p>Each section below shows one bug in plain Rust, then the same code with adars, and says whether you get a compile error, a panic with a message, or a proof.</p></div></div></section>
+<section id="ranged"><div class="row"><div class="txt"><h2>A month that can be 13</h2><p>Plain Rust has no way to say "a number from 1 to 12". A <code>u8</code> holds 13 just as happily, so the bad value travels through your program until something far away indexes an array with it.</p>
+<p>Ada, used for avionics, rail and space software, has range types built in for this reason. <code>RangedU8&lt;1, 12&gt;</code> is a <code>u8</code> that cannot leave 1 to 12. Literals are checked while the program compiles. Arithmetic works on the plain base type, and the range is checked when the result goes back into the ranged type.</p>
+<p class="get"><b>You get:</b> a compile error for a bad literal, an <code>Err</code> with the offending value for run-time data, and no wrapped or clipped numbers unless you ask for <code>clamp</code>.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>struct Date { year: i32, month: u8, day: u8 }
+
+// compiles, runs, and stores nonsense
+let d = Date { year: 2026, month: 13, day: 40 };</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::RangedU8;
+
+type Month = RangedU8&lt;1, 12&gt;;
+
+let june = Month::lit::&lt;6&gt;();        // checked while compiling
+let bad  = Month::new(13);           // Err for data from outside
+assert!(bad.is_err());
+
+type Percent = RangedU8&lt;0, 100&gt;;
+let p = Percent::new(40).unwrap();
+let q = Percent::lit::&lt;70&gt;();
+let sum: u8 = p + q;                 // base-type arithmetic: 110
+assert!(Percent::new(sum).is_err()); // the check is here
+assert_eq!(Percent::clamp(sum), Percent::LAST);</code></pre></div></figure><figure class="blk err"><figcaption><span>Compile error for Month::lit::<13>()</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>error[E0080]: evaluation panicked: literal out of range</code></pre></div></figure><figure class="blk err"><figcaption><span>Err value for Month::new(13)</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>value 13 not in range 1 ..= 12</code></pre></div></figure></div></div></section><section id="distinct"><div class="row"><div class="txt"><h2>Meters plus feet, user id as order id</h2><p>Rust's <code>type</code> alias is only a nickname. Two <code>f64</code> aliases are the same type, so a function that wants metres will take feet without complaint. The same goes for two <code>u64</code> ids. A pound-force versus newton mix-up is what lost the Mars Climate Orbiter in 1999.</p>
+<p><code>distinct!</code> makes a new type with the same representation and the same arithmetic. It does not mix with its base type or with another distinct type, and converting is a visible, deliberate step. A distinct ranged type also range-checks every result of arithmetic and panics at your line.</p>
+<p class="get"><b>You get:</b> a compile error naming both types.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>fn burn(altitude_m: f64) -&gt; f64 { altitude_m * 2.0 }
+
+let margin_ft: f64 = 1500.0;
+burn(margin_ft);          // feet passed as metres, no complaint
+
+fn cancel(order: u64) { /* ... */ }
+let user_id: u64 = 7;
+cancel(user_id);          // a user id used as an order id</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{distinct, Decimal};
+
+distinct! {
+    pub type Meters is new Decimal&lt;9, 3&gt;;
+    pub type Feet   is new Decimal&lt;9, 3&gt;;
+}
+
+let a = Meters(Decimal::lit("1.500"));
+let b = Meters(Decimal::lit("2.250"));
+assert_eq!((a + b).to_string(), "3.750");
+let _ = a + Feet(Decimal::lit("1.000"));   // does not compile</code></pre></div></figure><figure class="blk err"><figcaption><span>Compile error (shortened)</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>error[E0308]: mismatched types
+  expected `__adars_distinct_Meters`, found `__adars_distinct_Feet`
+  = note: expected struct `Distinct&lt;_, __adars_distinct_Meters&gt;`
+             found struct `Distinct&lt;_, __adars_distinct_Feet&gt;`</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars: ids</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>distinct! { pub type UserId  is new u64;
+            pub type OrderId is new u64; }
+
+fn cancel(order: OrderId) { /* ... */ }
+cancel(UserId(7));    // error[E0308]: expected `Distinct&lt;u64, __adars_distinct_OrderId&gt;`,
+                      //               found `Distinct&lt;u64, __adars_distinct_UserId&gt;`</code></pre></div></figure></div></div></section><section id="contracts"><div class="row"><div class="txt"><h2>A balance that goes over its limit</h2><p>"You may not deposit more than the limit" lives in a comment, or in a unit test that checks three amounts. Nothing stops the next caller, or the next edit to the function body.</p>
+<p><code>#[pre]</code> is checked on entry, <code>#[post]</code> on every exit including early <code>return</code> and <code>?</code>, and <code>#[invariant]</code> on an <code>impl</code> block after every public method. In a postcondition, <code>result</code> is the return value and <code>old(expr)</code> is the value on entry. A failure panics with the function name and the condition as you wrote it.</p>
+<p class="get"><b>You get:</b> a panic that names the broken rule, in the function that broke it. Turn contracts off with the <code>assertion-policy-ignore</code> feature when you ship, or prove them for every input (see the ladder below).</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>struct Plain { balance: u64, limit: u64 }
+impl Plain {
+    fn deposit(&amp;mut self, amount: u64) { self.balance += amount; }
+}
+
+let mut a = Plain { balance: 0, limit: 100 };
+a.deposit(1000);   // balance 1000, limit 100, no complaint</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{invariant, post, pre};
+
+pub struct Account { balance: u64, limit: u64 }
+
+#[invariant(self.balance &lt;= self.limit)]
+impl Account {
+    pub fn new(limit: u64) -&gt; Self { Account { balance: 0, limit } }
+
+    #[pre(self.balance + amount &lt;= self.limit, "over the limit")]
+    #[post(self.balance == old(self.balance) + amount)]
+    pub fn deposit(&amp;mut self, amount: u64) { self.balance += amount; }
+
+    #[pre(amount &lt;= self.balance)]
+    #[post(result == old(self.balance) - amount)]
+    pub fn withdraw(&amp;mut self, amount: u64) -&gt; u64 {
+        self.balance -= amount;
+        self.balance
+    }
+}</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a.deposit(1000)</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>precondition failed in `deposit`: self.balance + amount &lt;= self.limit (over the limit)</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a body that adds one too many</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>postcondition failed in `buggy_deposit`: self.balance == old(self.balance) + amount</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a method that leaves the object broken</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>type invariant of `Account` violated on exit from `sneaky`: self.balance &lt;= self.limit</code></pre></div></figure></div></div></section><section id="decimal"><div class="row"><div class="txt"><h2>0.1 + 0.2 is not 0.3</h2><p>Binary floating point cannot hold 0.10, so money adds up wrong in the last digits, and every price calculation needs a rounding decision someone has to remember to make.</p>
+<p><code>Decimal&lt;DIGITS, SCALE&gt;</code> is exact decimal fixed point stored in an <code>i64</code>. Parsing never rounds silently. Multiplication and division give a result type you choose, and the rounding is a method name: <code>mul</code> truncates, <code>mul_round</code> rounds.</p>
+<p class="get"><b>You get:</b> exact sums, a compile error for a malformed literal in a <code>const</code>, and a parse error instead of a silent cut when a string has too many decimals.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let total = 0.1_f64 + 0.2;
+assert!(total != 0.3);       // 0.30000000000000004</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::Decimal;
+
+type Money = Decimal&lt;12, 2&gt;;     // two decimals, up to 12 digits
+type Rate  = Decimal&lt;6, 4&gt;;
+
+const VAT: Rate = Rate::lit("0.2100");   // a bad literal fails to compile
+let price = Money::lit("19.99");
+assert_eq!(Money::lit("0.10") + Money::lit("0.20"), Money::lit("0.30"));
+
+let tax: Money = price.mul(VAT).unwrap();        // 4.1979 truncated
+assert_eq!(tax.to_string(), "4.19");
+let tax: Money = price.mul_round(VAT).unwrap();  // rounded on request
+assert_eq!(tax.to_string(), "4.20");
+assert!("1.234".parse::&lt;Money&gt;().is_err());      // never rounds silently</code></pre></div></figure><figure class="blk err"><figcaption><span>Error value for "1.234".parse::<Money>()</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>TooPrecise</code></pre></div></figure></div></div></section><section id="modular"><div class="row"><div class="txt"><h2>Midnight minus one hour</h2><p>Clock, angle and sequence-number arithmetic wraps around. With a plain <code>u8</code>, <code>0 - 1</code> panics in debug builds and quietly becomes 255 in release builds, and <code>% 24</code> has to be sprinkled over every operation.</p>
+<p><code>ModU8&lt;24&gt;</code> is a number modulo 24. Any modulus works, not only powers of two. Addition, subtraction and negation stay inside the type. Converting an out-of-range number is an error, and <code>modulo</code> is the explicit way to wrap.</p>
+<p class="get"><b>You get:</b> wrap-around that is part of the type, not a habit.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let hour: u8 = 0;
+let prev = hour - 1;   // debug: panic. release: wraps to 255</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::ModU8;
+
+type Hour = ModU8&lt;24&gt;;
+let late = Hour::lit::&lt;22&gt;();
+assert_eq!(late + Hour::lit::&lt;5&gt;(), 3);       // wraps inside the type
+assert_eq!(-Hour::lit::&lt;1&gt;(), 23);
+assert!(Hour::new(24).is_err());              // converting does not wrap...
+assert_eq!(Hour::modulo(-1), 23);             // ...unless you say modulo</code></pre></div></figure></div></div></section><section id="discrete"><div class="row"><div class="txt"><h2>An array indexed by a weekday</h2><p>Indexing <code>[T; 7]</code> with <code>day as usize</code> works until someone adds a variant or reorders the enum. Then the cast produces an index the array does not have, and you find out at run time.</p>
+<p>Derive <code>Discrete</code> on an enum and it gets <code>first</code>, <code>succ</code>, ranges (<code>Mon.to(Fri)</code>) and can index a <code>DArray</code>. A <code>RangedU8</code> is discrete too, and so is a pair of discrete types, which gives a two-dimensional board with no arithmetic on indices.</p>
+<p class="get"><b>You get:</b> an array whose valid indices are exactly the type's values, so the indexing cannot go out of bounds.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>#[derive(Clone, Copy)]
+enum Day { Mon, Tue, Wed, Thu, Fri, Sat, Sun, Holiday }   // added later
+
+fn log_hours(hours: &amp;mut [u32; 7], day: Day, h: u32) {
+    hours[day as usize] = h;      // panics for Holiday: index 7
+}</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{DArray, Discrete, RangedU8};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Discrete)]
+enum Day { Mon, Tue, Wed, Thu, Fri, Sat, Sun }
+
+let mut hours: DArray&lt;Day, u32, 7&gt; = DArray::filled(0);
+for d in Day::Mon.to(Day::Fri) {
+    hours[d] = 8;                       // no bounds check can fail
+}
+assert_eq!(hours.slice(Day::Sat.to(Day::Sun)), &amp;[0, 0]);
+assert_eq!(Day::Sun.succ(), None);
+
+type Row = RangedU8&lt;1, 3&gt;;
+type Col = RangedU8&lt;1, 3&gt;;
+let mut board: DArray&lt;(Row, Col), char, 9&gt; = DArray::filled('.');
+board[(Row::lit::&lt;2&gt;(), Col::lit::&lt;2&gt;())] = 'X';</code></pre></div></figure></div></div></section><section id="subtype"><div class="row"><div class="txt"><h2>A name that is never empty</h2><p>"This string is not empty" is checked in some functions, forgotten in others, and nothing in the signature says which.</p>
+<p><code>subtype!</code> wraps a type with a predicate. The only way in is <code>new</code>, which returns an error when the predicate fails, and the value then derefs to the base type.</p>
+<p class="get"><b>You get:</b> a signature that carries the rule, and one place where it is checked.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>fn send_invoice(customer: String) { /* ... */ }
+send_invoice(String::new());   // compiles; the invoice goes to nobody</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::subtype;
+
+subtype! {
+    #[derive(Debug, Clone)]
+    pub subtype NonEmpty is String where |s| !s.is_empty();
+}
+
+assert!(NonEmpty::new(String::new()).is_err());
+let name = NonEmpty::new("Ada".to_string()).unwrap();
+assert_eq!(name.len(), 3);   // derefs to the base type</code></pre></div></figure><figure class="blk err"><figcaption><span>Error value for the empty string</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>"" fails the predicate of subtype NonEmpty</code></pre></div></figure></div></div></section><section id="layout"><div class="row"><div class="txt"><h2>Decoding hardware bits</h2><p>A status register arrives as one byte: mode in bits 0 to 2, a ready flag in bit 3, priority in bits 4 to 7. Hand-written masks and shifts accept any pattern, so a mode code that does not exist becomes "sleep" by a catch-all arm.</p>
+<p><code>#[layout(u8)]</code> declares the bit positions next to an ordinary struct. Encoding is <code>to_bits</code>. Decoding with <code>from_bits</code> checks every field, as Ada's <code>'Valid</code> does: an enum code with no variant, or a number outside its range, is an error. Overlapping or too-narrow fields fail to compile.</p>
+<p class="get"><b>You get:</b> an error naming the field that holds an impossible value.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let raw: u8 = 0b0011_1010;
+let mode = raw &amp; 0b111;                   // 2: no such mode
+let name = match mode { 0 =&gt; "idle", 1 =&gt; "run", _ =&gt; "sleep" };
+// "sleep", silently</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{layout, BitField, RangedU8};
+
+#[derive(Clone, Copy, Debug, PartialEq, BitField)]
+enum Mode { Idle = 0, Run = 1, Sleep = 4 }
+
+#[layout(u8)]
+#[derive(Debug, PartialEq)]
+struct Status {
+    #[bits(0..=2)] mode: Mode,
+    #[bits(3)]     ready: bool,
+    #[bits(4..=7)] prio: RangedU8&lt;1, 9&gt;,
+}
+
+let s = Status { mode: Mode::Run, ready: true, prio: RangedU8::lit::&lt;3&gt;() };
+assert_eq!(s.to_bits(), 0b0011_1001);
+assert_eq!(Status::from_bits(0b0011_1001).unwrap(), s);
+assert!(Status::from_bits(0b0011_1010).is_err());   // mode 2 is not a Mode</code></pre></div></figure><figure class="blk err"><figcaption><span>Errors from from_bits</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>invalid bits 0x2 for field `mode` of `Status`    (from 0b0011_1010)
+invalid bits 0x0 for field `prio` of `Status`    (from 0b0000_0001)</code></pre></div></figure></div></div></section><section id="tasking"><div class="row"><div class="txt"><h2>Waiting for a full queue</h2><p>A bounded queue between threads in plain Rust needs a <code>Mutex</code>, a <code>Condvar</code>, a <code>while</code> loop around every wait, and a <code>notify</code> on every change. Forget one and you get a hang that shows up once a week.</p>
+<p><code>Protected</code> is Ada's protected object: an <code>entry</code> takes a barrier and a body, and the barrier is re-checked after every change. For tasks that talk directly, a server owns a <code>Hub</code> with typed entries, a caller blocks until the server accepts, and <code>Select</code> waits on several guarded entries at once. <code>Periodic</code> gives loops that release at <code>start + k * period</code> however long each pass takes, with no drift. These need <code>std</code>; the rest of adars does not.</p>
+<p class="get"><b>You get:</b> no wait loops, no notify calls, and a <code>Tasking_Error</code>-style result (<code>CallError::Terminated</code>) when a server has gone.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the boilerplate</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let (m, cv) = &amp;*q;
+let mut g = m.lock().unwrap();
+while g.len() &gt;= 4 { g = cv.wait(g).unwrap(); }   // easy to write as `if`
+g.push_back(i);
+cv.notify_all();                                  // easy to forget</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars: Protected</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use std::{collections::VecDeque, sync::Arc, thread};
+use adars::Protected;
+
+let buf = Arc::new(Protected::new(VecDeque::new()));
+let producer = {
+    let buf = buf.clone();
+    thread::spawn(move || {
+        for i in 0..100 {
+            buf.entry(|q| q.len() &lt; 4, |q| q.push_back(i));   // entry Put when not full
+        }
+    })
+};
+let total: i32 = (0..100)
+    .map(|_| buf.entry(|q| !q.is_empty(), |q| q.pop_front().unwrap()))  // entry Get when not empty
+    .sum();
+producer.join().unwrap();
+assert_eq!(total, 4950);</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars: rendezvous with guards</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{CallError, Hub, Select};
+
+let hub = Hub::new();
+let put = hub.entry::&lt;i32, ()&gt;();
+let get = hub.entry::&lt;(), i32&gt;();
+let (p, g) = (put.clone(), get.clone());
+
+let server = thread::spawn(move || {
+    let _task = hub;                       // dropping it terminates the task
+    let mut buf = VecDeque::new();
+    for _ in 0..6 {
+        Select::with(&amp;mut buf)
+            .when(|b| b.len() &lt; 2, &amp;put, |b, x| b.push_back(x))
+            .when(|b| !b.is_empty(), &amp;get, |b, ()| b.pop_front().unwrap())
+            .run();
+    }
+});
+let producer = thread::spawn(move || (1..=3).for_each(|i| p.call(i).unwrap()));
+let got: Vec&lt;i32&gt; = (0..3).map(|_| g.call(()).unwrap()).collect();
+producer.join().unwrap();
+server.join().unwrap();
+assert_eq!(got, [1, 2, 3]);
+assert_eq!(g.call(()), Err(CallError::Terminated(())));</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars: Periodic</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use std::time::Duration;
+use adars::Periodic;
+
+let mut tick = Periodic::new(Duration::from_millis(10));
+for _ in 0..3 {
+    let t = tick.wait();     // releases at start + k * period
+    let _ = t.index;
+}</code></pre></div></figure></div></div></section>
+<section id="ladder"><h2>How sure can you be</h2>
+<p>The same declarations work at three strengths. Use the cheapest one that is enough.</p>
+<div class="ladder">
+<div class="rung"><small>Compile time</small><h3>Types</h3><p>Ranges, distinct types, literals and layouts are checked by the compiler. A wrong program does not build.</p></div>
+<div class="rung"><small>Run time, with a message</small><h3>Contracts</h3><p><code>#[pre]</code>, <code>#[post]</code> and <code>#[invariant]</code> panic with the function name and the rule. The <code>assertion-policy-ignore</code> feature compiles them out.</p></div>
+<div class="rung"><small>For every input</small><h3>Kani proofs</h3><p>With the <code>kani</code> feature the same contracts become Kani function contracts, so a harness proves them for all inputs, not the ones a test picked. This crate ships 18 proof harnesses in <code>src/proofs.rs</code>.</p></div></div>
+<figure class="blk ok"><figcaption><span>A Kani harness (needs the kani toolchain)</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>#[kani::proof_for_contract(Account::deposit)]
+fn deposit_meets_its_contract() {
+    let mut a = Account { balance: kani::any(), limit: kani::any() };
+    a.deposit(kani::any());
+}
+
+// cargo kani --features adars/kani -Z function-contracts</code></pre></div></figure>
+</section>
+<section id="map"><h2>Ada concept to adars</h2><p>If you do read Ada, this is where each idea went.</p><div class="scroll"><table><thead><tr><th>In Ada</th><th>In adars</th></tr></thead><tbody><tr><td><code>type Percent is range 0 .. 100;</code></td><td><code>type Percent = RangedU8&lt;0, 100&gt;;</code></td></tr><tr><td><code>type Hour is mod 24;</code></td><td><code>type Hour = ModU8&lt;24&gt;;</code></td></tr><tr><td><code>type Money is delta 0.01 digits 12;</code></td><td><code>type Money = Decimal&lt;12, 2&gt;;</code></td></tr><tr><td><code>type Meters is new ...;</code></td><td><code>distinct! { type Meters is new ..; }</code></td></tr><tr><td><code>array (Day) of Hours</code></td><td><code>DArray&lt;Day, Hours, 7&gt;</code></td></tr><tr><td><code>T'First, 'Succ, 'Pos, 'Range</code></td><td><code>the Discrete trait</code></td></tr><tr><td><code>with Dynamic_Predicate =&gt; ...</code></td><td><code>subtype! { ... where |v| ... }</code></td></tr><tr><td><code>with Pre, Post, X'Old</code></td><td><code>#[pre(..)], #[post(..)], old(..)</code></td></tr><tr><td><code>with Type_Invariant</code></td><td><code>#[invariant(..)] on an impl block</code></td></tr><tr><td><code>for R use record ... at 0 range ..</code></td><td><code>#[layout(u16)] with #[bits(lo..=hi)]</code></td></tr><tr><td><code>X'Valid</code></td><td><code>from_bits checks every field</code></td></tr><tr><td><code>protected, entry ... when ...</code></td><td><code>Protected&lt;T&gt;</code></td></tr><tr><td><code>task entries, accept, select</code></td><td><code>Hub, Entry, Select</code></td></tr><tr><td><code>delay until Next</code></td><td><code>Periodic, delay_until</code></td></tr></tbody></table></div></section>
+<section id="start" class="cta"><h2>Quick start</h2>
+<p>adars 0.1.0 is not published yet. Use it from a local checkout:</p>
+<figure class="blk ok"><figcaption><span>Cargo.toml</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>[dependencies]
+adars = { path = "../adars" }
+
+# once published:
+# adars = "0.1"</code></pre></div></figure>
+<p style="margin-top:14px">Everything except tasking (<code>Protected</code>, <code>Hub</code>, <code>Select</code>, <code>Periodic</code>) works without <code>std</code>. Features: <code>std</code> and <code>derive</code> are on by default; <code>assertion-policy-ignore</code> compiles contracts out; <code>kani</code> emits Kani contracts.</p>
+<figure class="blk"><figcaption><span>First program</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class="rs">use adars::RangedU8;
+
+type Month = RangedU8&lt;1, 12&gt;;
+
+fn main() {
+    let june = Month::lit::&lt;6&gt;();
+    println!("{june}");
+    println!("{:?}", Month::new(13));   // Err: value 13 not in range 1 ..= 12
+}</code></pre></div></figure>
+</section>
+</main>
+<footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.0, unreleased</li></ul></div></footer>
+
+<script>{
+const KW=/^(?:use|let|mut|fn|pub|struct|enum|impl|type|const|for|in|move|where|as|if|else|match|while|return|self|Self|true|false|unsafe|loop)$/;
+const RX=/(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(#!?\[[^\]]*\])|\b(\d[\d_]*(?:\.\d+)?(?:_?[iu](?:8|16|32|64|size))?|0b[01_]+)\b|\b([A-Za-z_]\w*!?)/g;
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+document.querySelectorAll("code.rs").forEach(el=>{
+  const src=el.textContent; let out="",last=0,m; RX.lastIndex=0;
+  while((m=RX.exec(src))){
+    const [t,c,s,a,n,w]=m; out+=esc(src.slice(last,m.index)); last=m.index+t.length;
+    if(c)out+='<span class="tc">'+esc(c)+'</span>';
+    else if(s)out+='<span class="ts">'+esc(s)+'</span>';
+    else if(a)out+='<span class="tk">'+esc(a)+'</span>';
+    else if(n)out+='<span class="tn">'+n+'</span>';
+    else if(w&&KW.test(w))out+='<span class="tk">'+w+'</span>';
+    else out+=esc(t);
+  }
+  el.innerHTML=out+esc(src.slice(last));
+});
+document.querySelectorAll(".cp").forEach(b=>b.addEventListener("click",()=>{
+  const t=b.closest("figure").querySelector("code").textContent;
+  navigator.clipboard.writeText(t).then(()=>{b.textContent="Copied"},()=>{b.textContent="Copy failed"});
+  setTimeout(()=>{b.textContent="Copy"},1600);
+}));
+}</script>
+</body>
+</html>
