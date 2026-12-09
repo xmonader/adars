@@ -5,6 +5,7 @@
 use proc_macro::{Delimiter, TokenStream, TokenTree};
 
 mod contracts;
+mod layout;
 
 /// Precondition: Ada's `with Pre => Cond`. Checked when the function is
 /// entered, before its body runs.
@@ -46,13 +47,94 @@ pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
 /// declaration order that `index()` uses.
 #[proc_macro_derive(Discrete)]
 pub fn derive_discrete(input: TokenStream) -> TokenStream {
-    match expand(input) {
+    finish(parse_enum(input, "Discrete", false).map(|(name, variants)| {
+        let count = variants.len();
+        let mut to_index = String::new();
+        let mut from_index = String::new();
+        for (i, v) in variants.iter().enumerate() {
+            to_index.push_str(&format!("{name}::{v} => {i}usize,"));
+            from_index.push_str(&format!("{i}usize => ::core::option::Option::Some({name}::{v}),"));
+        }
+        format!(
+            "#[automatically_derived]
+            impl ::adars::Discrete for {name} {{
+                const COUNT: usize = {count}usize;
+                #[inline]
+                fn index(self) -> usize {{
+                    match self {{ {to_index} }}
+                }}
+                #[inline]
+                fn from_index(index: usize) -> ::core::option::Option<Self> {{
+                    match index {{ {from_index} _ => ::core::option::Option::None }}
+                }}
+            }}"
+        )
+    }))
+}
+
+/// Derive `adars::BitField` for a fieldless enum: Ada's enumeration
+/// representation clause.
+///
+/// Each variant is stored as its discriminant, so `enum Cmd { Read = 0x1,
+/// Write = 0x4 }` gives the codes 1 and 4, and decoding any other code fails
+/// the validity check. The field width is what the largest code needs. The
+/// enum must be `Copy`.
+#[proc_macro_derive(BitField)]
+pub fn derive_bitfield(input: TokenStream) -> TokenStream {
+    finish(parse_enum(input, "BitField", true).map(|(name, variants)| {
+        let codes: Vec<String> = variants.iter().map(|v| format!("{name}::{v} as u64")).collect();
+        let arms: String = variants
+            .iter()
+            .map(|v| format!("r if r == {name}::{v} as u64 => ::core::option::Option::Some({name}::{v}),"))
+            .collect();
+        format!(
+            "#[automatically_derived]
+            impl ::adars::BitField for {name} {{
+                const BITS: u32 = {{
+                    let codes: &[u64] = &[{codes}];
+                    let mut max = 0u64;
+                    let mut i = 0;
+                    while i < codes.len() {{
+                        if codes[i] > max {{ max = codes[i]; }}
+                        i += 1;
+                    }}
+                    ::adars::layout::bits_for(max)
+                }};
+                #[inline]
+                fn to_raw(self) -> u64 {{
+                    self as u64
+                }}
+                #[inline]
+                fn from_raw(raw: u64) -> ::core::option::Option<Self> {{
+                    match raw {{ {arms} _ => ::core::option::Option::None }}
+                }}
+            }}",
+            codes = codes.join(", ")
+        )
+    }))
+}
+
+/// Representation clause for a struct: `#[layout(u16)]`, with a
+/// `#[bits(lo..=hi)]` or `#[bits(n)]` on every field.
+///
+/// Generates `to_bits`, `from_bits` (which validates every field, like Ada's
+/// `'Valid`) and little/big-endian byte conversions. Overlapping fields,
+/// fields outside the storage word, and fields too narrow for their type
+/// are compile errors. Bit 0 is the least significant.
+#[proc_macro_attribute]
+pub fn layout(args: TokenStream, item: TokenStream) -> TokenStream {
+    layout::expand(args, item).unwrap_or_else(|e| contracts::error(&e))
+}
+
+fn finish(code: Result<String, String>) -> TokenStream {
+    match code {
         Ok(code) => code.parse().expect("adars_derive generated invalid Rust"),
-        Err(msg) => format!("::core::compile_error!({msg:?});").parse().unwrap(),
+        Err(msg) => contracts::error(&msg),
     }
 }
 
-fn expand(input: TokenStream) -> Result<String, String> {
+/// The name and variants of a fieldless, non-generic enum.
+fn parse_enum(input: TokenStream, what: &str, allow_discriminants: bool) -> Result<(String, Vec<String>), String> {
     let mut tokens = input.into_iter();
 
     // Find `enum <Name>`, skipping attributes and visibility.
@@ -64,7 +146,7 @@ fn expand(input: TokenStream) -> Result<String, String> {
                     _ => return Err("expected an enum name".into()),
                 },
                 "struct" | "union" => {
-                    return Err("Discrete can only be derived for fieldless enums".into());
+                    return Err(format!("{what} can only be derived for fieldless enums"));
                 }
                 _ => {}
             },
@@ -76,9 +158,9 @@ fn expand(input: TokenStream) -> Result<String, String> {
     let body = match tokens.next() {
         Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace => g,
         Some(TokenTree::Punct(p)) if p.as_char() == '<' => {
-            return Err("Discrete cannot be derived for generic enums".into());
+            return Err(format!("{what} cannot be derived for generic enums"));
         }
-        _ => return Err("Discrete cannot be derived for enums with a where clause".into()),
+        _ => return Err(format!("{what} cannot be derived for enums with a where clause")),
     };
 
     let mut variants = Vec::new();
@@ -94,15 +176,22 @@ fn expand(input: TokenStream) -> Result<String, String> {
                 let variant = id.to_string();
                 match iter.peek() {
                     Some(TokenTree::Group(_)) => {
-                        return Err(format!(
-                            "variant `{variant}` has fields; Discrete needs a fieldless enum"
-                        ));
+                        return Err(format!("variant `{variant}` has fields; {what} needs a fieldless enum"));
                     }
                     Some(TokenTree::Punct(p)) if p.as_char() == '=' => {
-                        return Err(format!(
-                            "variant `{variant}` has an explicit discriminant; \
-                             Discrete positions follow declaration order"
-                        ));
+                        if !allow_discriminants {
+                            return Err(format!(
+                                "variant `{variant}` has an explicit discriminant; \
+                                 {what} positions follow declaration order"
+                            ));
+                        }
+                        // Skip the discriminant expression.
+                        while let Some(t) = iter.peek() {
+                            if matches!(t, TokenTree::Punct(p) if p.as_char() == ',') {
+                                break;
+                            }
+                            iter.next();
+                        }
                     }
                     _ => {}
                 }
@@ -111,27 +200,5 @@ fn expand(input: TokenStream) -> Result<String, String> {
             other => return Err(format!("unexpected token `{other}` in enum body")),
         }
     }
-
-    let count = variants.len();
-    let mut to_index = String::new();
-    let mut from_index = String::new();
-    for (i, v) in variants.iter().enumerate() {
-        to_index.push_str(&format!("{name}::{v} => {i}usize,"));
-        from_index.push_str(&format!("{i}usize => ::core::option::Option::Some({name}::{v}),"));
-    }
-
-    Ok(format!(
-        "#[automatically_derived]
-        impl ::adars::Discrete for {name} {{
-            const COUNT: usize = {count}usize;
-            #[inline]
-            fn index(self) -> usize {{
-                match self {{ {to_index} }}
-            }}
-            #[inline]
-            fn from_index(index: usize) -> ::core::option::Option<Self> {{
-                match index {{ {from_index} _ => ::core::option::Option::None }}
-            }}
-        }}"
-    ))
+    Ok((name, variants))
 }

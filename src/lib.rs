@@ -6,6 +6,7 @@
 mod darray;
 pub mod decimal;
 mod discrete;
+pub mod layout;
 pub mod modular;
 pub mod ranged;
 mod subtype;
@@ -16,6 +17,7 @@ mod protected;
 pub use darray::DArray;
 pub use decimal::{Decimal, DecimalError};
 pub use discrete::{Discrete, DiscreteRange};
+pub use layout::{BitField, LayoutError};
 pub use modular::{ModU8, ModU16, ModU32, ModU64};
 pub use ranged::{
     ParseRangedError, RangeError, RangedI8, RangedI16, RangedI32, RangedI64, RangedIsize, RangedU8, RangedU16,
@@ -26,13 +28,17 @@ pub use subtype::PredicateError;
 #[cfg(feature = "std")]
 pub use protected::Protected;
 
-/// `#[derive(Discrete)]` for fieldless enums.
+/// `#[derive(Discrete)]` and `#[derive(BitField)]` for fieldless enums.
 #[cfg(feature = "derive")]
-pub use adars_derive::Discrete;
+pub use adars_derive::{BitField, Discrete};
 
 /// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
 #[cfg(feature = "derive")]
 pub use adars_derive::{invariant, post, pre};
+
+/// `#[layout(uN)]`: a record representation clause.
+#[cfg(feature = "derive")]
+pub use adars_derive::layout;
 
 /// Support code for the macros. Not public API.
 #[doc(hidden)]

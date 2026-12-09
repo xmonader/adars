@@ -15,6 +15,9 @@ for `Protected`.
 | `protected` with `entry ... when ...` | `Protected<T>`                         |
 | `type Hour is mod 24;`                | `type Hour = ModU8<24>;`               |
 | `type Money is delta 0.01 digits 12;` | `type Money = Decimal<12, 2>;`         |
+| `for R use record ... at 0 range ..`  | `#[layout(u16)]` + `#[bits(lo..=hi)]`  |
+| `for Color use (Red => 1, ...)`       | `#[derive(BitField)]`, `Red = 1`       |
+| `X'Valid`                             | `from_bits` checks every field         |
 | `with Pre`, `Post`, `X'Old`           | `#[pre(..)]`, `#[post(..)]`, `old(..)` |
 | `with Type_Invariant`                 | `#[invariant(..)]` on an `impl` block  |
 
@@ -156,6 +159,33 @@ producer.join().unwrap();
 assert_eq!(total, (0..100).sum());
 ```
 
+## Representation clauses
+
+Declare the bit layout next to an ordinary struct. Decoding checks every
+field, like Ada's `'Valid`: an enum code with no variant, or a value outside
+a range, is an error instead of a silently wrong value. Overlapping or
+too-narrow fields fail to compile.
+
+```rust
+use adars::{layout, BitField, RangedU8};
+
+#[derive(Clone, Copy, Debug, PartialEq, BitField)]
+enum Mode { Idle = 0, Run = 1, Sleep = 4 }
+
+#[layout(u8)]
+#[derive(Debug, PartialEq)]
+struct Status {
+    #[bits(0..=2)] mode: Mode,
+    #[bits(3)]     ready: bool,
+    #[bits(4..=7)] prio: RangedU8<1, 9>,
+}
+
+let s = Status { mode: Mode::Run, ready: true, prio: RangedU8::lit::<3>() };
+assert_eq!(s.to_bits(), 0b0011_1001);
+assert_eq!(Status::from_bits(0b0011_1001).unwrap(), s);
+assert!(Status::from_bits(0b0011_1010).is_err());   // mode 2 is not a Mode
+```
+
 ## Contracts
 
 `#[pre]` is checked on entry. `#[post]` is checked on every exit, including
@@ -208,7 +238,5 @@ Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
 ## Roadmap
 
 - Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
-- Representation clauses: a bit layout declared separately from the logical
-  type.
 - Distinct ranged types (Ada `type` vs `subtype`). Today two aliases with the
   same bounds are the same type.
