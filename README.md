@@ -14,6 +14,7 @@ for `Protected`.
 | `with Dynamic_Predicate => ...`       | `subtype! { ... where \|v\| ... }`     |
 | `protected` with `entry ... when ...` | `Protected<T>`                         |
 | `type Hour is mod 24;`                | `type Hour = ModU8<24>;`               |
+| `type Money is delta 0.01 digits 12;` | `type Money = Decimal<12, 2>;`         |
 | `with Pre`, `Post`, `X'Old`           | `#[pre(..)]`, `#[post(..)]`, `old(..)` |
 | `with Type_Invariant`                 | `#[invariant(..)]` on an `impl` block  |
 
@@ -57,6 +58,29 @@ assert_eq!(Hour::modulo(-1), 23);               // ...T'Mod does
 
 type F7 = ModU8<7>;
 assert_eq!(F7::lit::<3>() * F7::lit::<3>().inverse().unwrap(), 1);
+```
+
+## Decimal fixed point
+
+Exact decimal arithmetic for money and measurements, stored as a scaled
+`i64`. Multiplying or dividing two decimals produces a type you choose,
+truncated (Ada's default) or rounded (`T'Round`) only when you ask.
+
+```rust
+use adars::Decimal;
+
+type Money = Decimal<12, 2>;   // delta 0.01 digits 12
+type Rate = Decimal<6, 4>;
+
+const VAT: Rate = Rate::lit("0.2100");    // bad literals fail to compile
+let price = Money::lit("19.99");
+assert_eq!(Money::lit("0.10") + Money::lit("0.20"), Money::lit("0.30"));
+
+let tax: Money = price.mul(VAT).unwrap();        // 4.1979 truncated
+assert_eq!(tax.to_string(), "4.19");
+let tax: Money = price.mul_round(VAT).unwrap();  // rounded
+assert_eq!(tax.to_string(), "4.20");
+assert!("1.234".parse::<Money>().is_err());      // never rounds silently
 ```
 
 ## Discrete types and enum-indexed arrays
@@ -184,7 +208,6 @@ Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
 ## Roadmap
 
 - Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
-- Decimal fixed point (`delta 0.01 digits 12`).
 - Representation clauses: a bit layout declared separately from the logical
   type.
 - Distinct ranged types (Ada `type` vs `subtype`). Today two aliases with the

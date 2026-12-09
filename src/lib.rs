@@ -4,6 +4,7 @@
 #![doc = include_str!("../README.md")]
 
 mod darray;
+pub mod decimal;
 mod discrete;
 pub mod modular;
 pub mod ranged;
@@ -13,6 +14,7 @@ mod subtype;
 mod protected;
 
 pub use darray::DArray;
+pub use decimal::{Decimal, DecimalError};
 pub use discrete::{Discrete, DiscreteRange};
 pub use modular::{ModU8, ModU16, ModU32, ModU64};
 pub use ranged::{
