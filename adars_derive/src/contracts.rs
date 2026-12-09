@@ -24,6 +24,12 @@ const KANI: bool = cfg!(feature = "kani");
 /// expands to nothing.
 const CONSUMED: &str = "__adars_consumed";
 
+/// What a postcondition's `result` becomes. Every `result` in a condition
+/// is renamed to this one identifier with one span, so the binding and its
+/// uses resolve together even when the condition comes from another macro's
+/// expansion (whose `result` token carries a different hygiene context).
+const RET: &str = "__adars_ret";
+
 type Tokens = Vec<TokenTree>;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -344,6 +350,32 @@ fn replace_old(ts: TokenStream, olds: &mut Vec<(String, TokenStream)>) -> TokenS
     stream(out)
 }
 
+/// Rename `result` to [`RET`] in a postcondition. A field `.result` or a
+/// path segment `::result` is left alone.
+fn rename_result(ts: TokenStream) -> TokenStream {
+    let mut prev: Option<TokenTree> = None;
+    let mut out = Tokens::new();
+    for tt in ts {
+        let new = match &tt {
+            TokenTree::Ident(i)
+                if i.to_string() == "result"
+                    && !matches!(&prev, Some(TokenTree::Punct(p)) if p.as_char() == '.' || p.as_char() == ':') =>
+            {
+                TokenTree::Ident(Ident::new(RET, Span::call_site()))
+            }
+            TokenTree::Group(g) => {
+                let mut ng = Group::new(g.delimiter(), rename_result(g.stream()));
+                ng.set_span(g.span());
+                TokenTree::Group(ng)
+            }
+            other => other.clone(),
+        };
+        prev = Some(tt);
+        out.push(new);
+    }
+    stream(out)
+}
+
 /// Split a body into its leading inner attributes (`#![...]`) and the rest.
 fn split_inner_attrs(body: &Group) -> (TokenStream, TokenStream) {
     let tokens: Tokens = body.stream().into_iter().collect();
@@ -380,7 +412,7 @@ fn returns_mut_ref(ret: &[TokenTree]) -> bool {
 fn result_only_projected(ts: &TokenStream) -> bool {
     let tokens: Tokens = ts.clone().into_iter().collect();
     tokens.iter().enumerate().all(|(i, t)| match t {
-        TokenTree::Ident(id) if id.to_string() == "result" => match tokens.get(i + 1) {
+        TokenTree::Ident(id) if id.to_string() == RET => match tokens.get(i + 1) {
             Some(n) if is_punct(n, '.') => true,
             Some(TokenTree::Group(g)) => g.delimiter() == Delimiter::Bracket,
             _ => false,
@@ -424,9 +456,9 @@ fn kani_attrs(
             .is_some_and(|r| returns_mut_ref(r) || r.iter().any(|t| is_ident(t, "impl")));
     if ensurable && (!posts.is_empty() || !ref_posts.is_empty()) {
         let binding = if posts.iter().all(result_only_projected) {
-            "let result = __adars_result;"
+            "let __adars_ret = __adars_result;"
         } else {
-            "let result = ::core::clone::Clone::clone(__adars_result);"
+            "let __adars_ret = ::core::clone::Clone::clone(__adars_result);"
         };
         let mut conj = q("true", &[]);
         for p in posts.iter().chain(ref_posts) {
@@ -485,10 +517,10 @@ fn wrap(
         // it to inference there.
         match &f.ret {
             Some(ret) if !ret.iter().any(|t| is_ident(t, "impl")) => code.extend(q(
-                "#[allow(unused_mut)] let mut result = ::adars::__private::call_once(|| -> __S0 __S1);",
+                "#[allow(unused_mut)] let mut __adars_ret = ::adars::__private::call_once(|| -> __S0 __S1);",
                 &[stream(ret.iter().cloned()), body],
             )),
-            _ => code.extend(q("#[allow(unused_mut)] let mut result = ::adars::__private::call_once(|| __S0);", &[body])),
+            _ => code.extend(q("#[allow(unused_mut)] let mut __adars_ret = ::adars::__private::call_once(|| __S0);", &[body])),
         }
         for (cond, p) in conds.into_iter().zip(posts) {
             code.extend(check_code(&Check {
@@ -496,7 +528,7 @@ fn wrap(
                 msg: p.msg.clone(),
             }));
         }
-        code.extend(q("result", &[]));
+        code.extend(q(RET, &[]));
     }
 
     let mut head = f.head;
@@ -529,10 +561,11 @@ pub fn expand_fn(kind: Kind, args: TokenStream, item: TokenStream) -> Result<Tok
     for (k, a) in std::iter::once((kind, args)).chain(siblings) {
         match k {
             Kind::Pre | Kind::Post => {
-                let c = split_check(a, k, &f.name)?;
+                let mut c = split_check(a, k, &f.name)?;
                 if k == Kind::Pre {
                     pres.push(c)
                 } else {
+                    c.cond = rename_result(c.cond);
                     posts.push(c)
                 }
             }
@@ -614,6 +647,31 @@ fn split_items(body: TokenStream) -> Vec<Tokens> {
     }
     items
 }
+
+/// Standard library types that hold a mutable borrow, often written without
+/// a lifetime (`IterMut<T>`). A `&mut self` method returning one is not
+/// checked: the check would need `self` while the result still borrows it.
+/// Other such types fail to compile (E0501) until the method is marked
+/// `#[skip_invariant]`.
+const BORROWING_TYPES: &[&str] = &[
+    "IterMut",
+    "ValuesMut",
+    "Drain",
+    "DrainFilter",
+    "ExtractIf",
+    "Entry",
+    "OccupiedEntry",
+    "VacantEntry",
+    "RefMut",
+    "MutexGuard",
+    "RwLockWriteGuard",
+    "PeekMut",
+    "ChunksMut",
+    "ChunksExactMut",
+    "SplitMut",
+    "WindowsMut",
+    "Splice",
+];
 
 /// What a constructor-like function returns, for checking its result.
 enum Returns {
@@ -723,7 +781,14 @@ pub fn expand_invariant(args: TokenStream, item: TokenStream) -> Result<TokenStr
         return Err("#[invariant] needs a condition".into());
     }
     let text = pretty(&args);
-    let check_fn = format!("__adars_invariant_{:x}", fnv(&text));
+    // Named after the whole block, not just the condition: two impl blocks
+    // of one type may share an invariant, and each defines its own method.
+    let block_text = format!(
+        "{text} {} {}",
+        stream(tokens.iter().cloned()),
+        body.stream()
+    );
+    let check_fn = format!("__adars_invariant_{:x}", fnv(&block_text));
 
     let mut new_body = Tokens::new();
     for item in split_items(body.stream()) {
@@ -751,8 +816,12 @@ pub fn expand_invariant(args: TokenStream, item: TokenStream) -> Result<TokenStr
         let recv = receiver(&f.params);
         let may_borrow_mut = recv == Receiver::RefMut
             && f.ret.as_ref().is_some_and(|r| {
-                r.iter()
-                    .any(|t| is_punct(t, '&') || is_punct(t, '\'') || is_ident(t, "impl"))
+                r.iter().any(|t| {
+                    is_punct(t, '&')
+                        || is_punct(t, '\'')
+                        || is_ident(t, "impl")
+                        || matches!(t, TokenTree::Ident(i) if BORROWING_TYPES.contains(&i.to_string().as_str()))
+                })
             });
         let returns = classify_return(f.ret.as_deref(), &self_name);
 
@@ -763,30 +832,30 @@ pub fn expand_invariant(args: TokenStream, item: TokenStream) -> Result<TokenStr
                 (q(&format!("self.{check_fn}()"), &[]), args.clone())
             }
             (_, Returns::SelfValue) => (
-                q(&format!("result.{check_fn}()"), &[]),
-                q("{ let __adars_r = &result; __S0 }", &[renamed]),
+                q(&format!("__adars_ret.{check_fn}()"), &[]),
+                q("{ let __adars_r = &__adars_ret; __S0 }", &[renamed]),
             ),
             (_, Returns::OptionSelf) => (
                 q(
                     &format!(
-                        "match &result {{ ::core::option::Option::Some(r) => r.{check_fn}(), _ => true }}"
+                        "match &__adars_ret {{ ::core::option::Option::Some(r) => r.{check_fn}(), _ => true }}"
                     ),
                     &[],
                 ),
                 q(
-                    "match &result { ::core::option::Option::Some(__adars_r) => __S0, _ => true }",
+                    "match &__adars_ret { ::core::option::Option::Some(__adars_r) => __S0, _ => true }",
                     &[renamed],
                 ),
             ),
             (_, Returns::ResultSelf) => (
                 q(
                     &format!(
-                        "match &result {{ ::core::result::Result::Ok(r) => r.{check_fn}(), _ => true }}"
+                        "match &__adars_ret {{ ::core::result::Result::Ok(r) => r.{check_fn}(), _ => true }}"
                     ),
                     &[],
                 ),
                 q(
-                    "match &result { ::core::result::Result::Ok(__adars_r) => __S0, _ => true }",
+                    "match &__adars_ret { ::core::result::Result::Ok(__adars_r) => __S0, _ => true }",
                     &[renamed],
                 ),
             ),
@@ -858,8 +927,14 @@ fn strip_skip_attr(item: Tokens) -> (Tokens, bool) {
                         _ => None,
                     })
                     .collect();
+                let has_args = g
+                    .stream()
+                    .into_iter()
+                    .any(|t| matches!(t, TokenTree::Group(_)));
                 if g.delimiter() == Delimiter::Bracket
+                    && !has_args
                     && matches!(idents.as_slice(), [s] | [_, s] if s == "skip_invariant")
+                    && (idents.len() == 1 || idents[0] == "adars")
                 {
                     skip = true;
                     iter.next();

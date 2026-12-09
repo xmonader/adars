@@ -271,7 +271,11 @@ block is checked when every `pub` method borrowing `self` returns, and on
 the result of every `pub` function returning `Self`, `Option<Self>` or
 `Result<Self, E>`. As in Ada, private helpers may break it in between.
 Methods whose result may borrow `self` mutably, and `const` or `async`
-methods, are not checked; `#[skip_invariant]` opts out any other.
+methods, are not checked; `#[skip_invariant]` opts out any other. A
+`&mut self` method returning your own type that borrows `self` without
+spelling a lifetime (`-> Guard`) fails to compile with E0501: mark it
+`#[skip_invariant]`. Every `pub` item counts as public, `pub(crate)`
+included.
 On an `async fn`, `#[pre]` is checked when the future is first polled, not
 at the call; `#[post]` is not supported there.
 
@@ -339,11 +343,16 @@ cargo kani --features adars/kani -Z function-contracts
 
 Notes:
 
-- A method that changes `self` needs `#[cfg_attr(kani, kani::modifies(self))]`.
+- A method that changes `self` needs `#[cfg_attr(kani, kani::modifies(self))]`,
+  placed *after* the adars contract attributes (Kani's macro fails with
+  "Expected to find recursion_check closure" otherwise).
 - All postconditions of a function are joined into one `ensures`, which
   Kani needs when any of them uses `old`.
 - Postconditions are not emitted for `async` or `const` functions or for
   results that borrow mutably or are `impl Trait`.
+- Kani hands the result over by reference. When a postcondition only reads
+  through it (`result.x`, `result[i]`) the reference is used; otherwise the
+  result is cloned, so its type must be `Clone` under Kani.
 - Crates using the feature should declare `cfg(kani)` in
   `[lints.rust] unexpected_cfgs`, as this crate does.
 

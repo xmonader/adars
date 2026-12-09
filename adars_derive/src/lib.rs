@@ -323,19 +323,30 @@ fn parse_enum(
                             ));
                         }
                         // Skip the discriminant expression, up to a comma
-                        // outside any `<..>` (as in `pick::<1, 2>()`).
+                        // outside any generic arguments. In an expression,
+                        // generics open only after `::` (`pick::<1, 2>()`) or
+                        // at the start (`<T as Tr>::X`); elsewhere `<` and
+                        // `>` are operators (`1 << 2`, `a > b`).
                         let mut depth = 0i32;
-                        let mut prev_dash = false;
+                        let mut prev: Option<TokenTree> = None;
                         while let Some(t) = iter.peek() {
+                            let after_path_sep =
+                                matches!(&prev, Some(TokenTree::Punct(p)) if p.as_char() == ':');
+                            let at_start = prev.is_none();
                             match t {
                                 TokenTree::Punct(p) if p.as_char() == ',' && depth == 0 => break,
-                                TokenTree::Punct(p) if p.as_char() == '<' => depth += 1,
-                                TokenTree::Punct(p) if p.as_char() == '>' && !prev_dash => {
+                                TokenTree::Punct(p)
+                                    if p.as_char() == '<'
+                                        && (depth > 0 || after_path_sep || at_start) =>
+                                {
+                                    depth += 1
+                                }
+                                TokenTree::Punct(p) if p.as_char() == '>' && depth > 0 => {
                                     depth -= 1
                                 }
                                 _ => {}
                             }
-                            prev_dash = matches!(t, TokenTree::Punct(p) if p.as_char() == '-');
+                            prev = Some(t.clone());
                             iter.next();
                         }
                     }

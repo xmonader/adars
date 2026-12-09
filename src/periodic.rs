@@ -26,6 +26,7 @@ pub fn delay_until(deadline: Instant) {
 
 /// One release of a [`Periodic`] loop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Tick {
     /// Release number, counting from 0.
     pub index: u64,
@@ -119,17 +120,26 @@ impl Periodic {
         tick
     }
 
-    /// Move the next release past "now", dropping releases already missed.
-    /// Returns how many were dropped.
+    /// Drop every missed release but the latest, so the next [`wait`]
+    /// returns at once for that one and the schedule then continues on its
+    /// original grid. Returns how many releases were dropped. Constant time,
+    /// however far behind the schedule is.
+    ///
+    /// [`wait`]: Self::wait
     pub fn skip_missed(&mut self) -> u64 {
-        let now = Instant::now();
-        let mut skipped = 0;
-        while self.next + self.period <= now {
-            self.next += self.period;
-            self.index += 1;
-            skipped += 1;
+        let behind = Instant::now().saturating_duration_since(self.next);
+        let k = behind.as_nanos() / self.period.as_nanos();
+        if k == 0 {
+            return 0;
         }
-        skipped
+        // `k` whole periods fit in `behind`, so the new release is at most
+        // now: it is representable.
+        let skip = k * self.period.as_nanos();
+        let skip = Duration::new((skip / 1_000_000_000) as u64, (skip % 1_000_000_000) as u32);
+        self.next += skip;
+        let k = u64::try_from(k).unwrap_or(u64::MAX);
+        self.index = self.index.saturating_add(k);
+        k
     }
 
     /// The next release time.

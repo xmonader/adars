@@ -439,6 +439,7 @@ enum StateRef<'a, S> {
 
 /// Which branch of a [`Select`] ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Selected {
     /// The accept alternative with this index (in the order added) served a
     /// call.

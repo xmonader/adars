@@ -392,3 +392,111 @@ fn refused_try_call_does_not_wait_for_another_accept_body() {
     server.join().unwrap();
     assert!(worst < BODY / 2, "a refused try_call blocked for {worst:?}");
 }
+
+// ------------------------------------------------------------- second review
+
+#[derive(Clone, Copy, Debug, PartialEq, adars::BitField)]
+enum Cmd {
+    A = 1 << 2,
+    B = 8,
+    C = (16 >> 1) + 1,
+}
+
+#[adars::layout(u8)]
+#[derive(Debug, PartialEq)]
+struct CmdReg {
+    #[bits(0..=3)]
+    c: Cmd,
+}
+
+/// Shift operators in a discriminant must not hide the following variants.
+#[test]
+fn bitfield_discriminants_with_shifts() {
+    use adars::BitField;
+    assert_eq!(Cmd::BITS, 4);
+    for c in [Cmd::A, Cmd::B, Cmd::C] {
+        assert_eq!(Cmd::from_raw(c.to_raw()), Some(c));
+        let r = CmdReg { c };
+        assert_eq!(CmdReg::from_bits(r.to_bits()), Ok(r));
+    }
+}
+
+pub struct Split {
+    n: u8,
+    v: Vec<u8>,
+}
+
+#[invariant(self.n < 10)]
+impl Split {
+    pub fn n(&self) -> u8 {
+        self.n
+    }
+}
+
+/// A second impl block with the same invariant defines its own check.
+#[invariant(self.n < 10)]
+impl Split {
+    pub fn bump(&mut self) {
+        self.n += 1;
+    }
+
+    /// A std borrowing type written without a lifetime.
+    #[allow(unknown_lints, mismatched_lifetime_syntaxes)]
+    pub fn values(&mut self) -> std::slice::IterMut<u8> {
+        self.v.iter_mut()
+    }
+}
+
+#[test]
+fn invariant_split_across_impl_blocks() {
+    let mut s = Split { n: 8, v: vec![1] };
+    s.bump();
+    assert_eq!(s.n(), 9);
+    s.values().for_each(|x| *x += 1);
+    assert!(panic_message(|| s.bump()).contains("violated on exit from `bump`"));
+}
+
+/// `result` inside a condition passed through a `macro_rules!` fragment.
+macro_rules! with_post {
+    ($name:ident, $cond:expr) => {
+        #[post($cond)]
+        fn $name(x: u8) -> u8 {
+            x
+        }
+    };
+}
+with_post!(positive, result > 0);
+
+#[test]
+fn result_from_a_macro_fragment() {
+    assert_eq!(positive(3), 3);
+    assert!(
+        panic_message(|| {
+            positive(0);
+        })
+        .contains("postcondition failed in `positive`: result > 0")
+    );
+}
+
+/// `skip_missed` is constant time and never overflows.
+#[test]
+#[cfg_attr(miri, ignore = "timing")]
+fn skip_missed_is_fast_and_total() {
+    use adars::Periodic;
+    let start = Instant::now();
+    let mut p = Periodic::starting_at(start, Duration::from_nanos(1));
+    thread::sleep(Duration::from_millis(20));
+    let t = Instant::now();
+    let k = p.skip_missed();
+    assert!(
+        t.elapsed() < Duration::from_millis(5),
+        "took {:?}",
+        t.elapsed()
+    );
+    assert!(k >= 20_000_000, "{k}");
+    assert!(p.next_release() <= Instant::now());
+    assert!(p.next_release() + Duration::from_nanos(1) > t);
+
+    let mut far = Periodic::starting_at(Instant::now(), Duration::MAX);
+    assert_eq!(far.skip_missed(), 0);
+}
