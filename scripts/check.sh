@@ -45,7 +45,7 @@ for arg in "$@"; do
         --miri)
             step "Miri"
             CARGO_TARGET_DIR="$PWD/target/miri" cargo +nightly miri test \
-                --test tasking --test subtype_protected --test decimal --test modular \
+                --test tasking --test subtype_protected --test regressions --test decimal --test modular \
                 --test ranged --test discrete --test layout --test distinct
             ;;
         --kani)
