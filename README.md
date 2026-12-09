@@ -1,0 +1,121 @@
+# adars
+
+Ada's best ideas, as a Rust library: **range-constrained types, discrete
+types, arrays indexed by any discrete type, subtype predicates and protected
+objects.** No dependencies, `#![forbid(unsafe_code)]`, and `no_std` except
+for `Protected`.
+
+| Ada                                   | adars                                  |
+|---------------------------------------|----------------------------------------|
+| `type Percent is range 0 .. 100;`     | `type Percent = RangedU8<0, 100>;`     |
+| `T'First`, `'Succ`, `'Pos`, `'Range`  | the `Discrete` trait                   |
+| `array (Day) of Hours`                | `DArray<Day, Hours, 7>`                |
+| `array (Row, Col) of Cell`            | `DArray<(Row, Col), Cell, N>`          |
+| `with Dynamic_Predicate => ...`       | `subtype! { ... where \|v\| ... }`     |
+| `protected` with `entry ... when ...` | `Protected<T>`                         |
+
+## Ranged integers
+
+As in Ada, arithmetic happens in the base type and the range is checked when
+a value goes back into the constrained type.
+
+```rust
+use adars::RangedU8;
+
+type Percent = RangedU8<0, 100>;
+
+let p = Percent::new(40).unwrap();
+let q = Percent::lit::<70>();          // checked at compile time
+let sum: u8 = p + q;                   // base-type arithmetic: 110
+assert!(Percent::new(sum).is_err());   // the check happens here
+assert_eq!(Percent::clamp(sum), Percent::LAST);
+assert!(p.checked_add(200).is_err());  // computed in i128, never overflows
+
+let wide: RangedU8<0, 255> = p.widen();          // infallible, compile-time checked
+let narrow = wide.convert::<0, 50>().unwrap();   // checked at run time
+assert_eq!(narrow, 40);
+```
+
+## Discrete types and enum-indexed arrays
+
+```rust
+use adars::{DArray, Discrete};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Discrete)]
+enum Day { Mon, Tue, Wed, Thu, Fri, Sat, Sun }
+
+assert_eq!(Day::first(), Day::Mon);
+assert_eq!(Day::Sun.succ(), None);
+assert_eq!(Day::Mon.to(Day::Fri).count(), 5);
+
+let mut hours: DArray<Day, u32, 7> = DArray::filled(0);
+for d in Day::Mon.to(Day::Fri) {
+    hours[d] = 8;                       // no bounds check can fail
+}
+assert_eq!(hours.slice(Day::Sat.to(Day::Sun)), &[0, 0]);
+assert_eq!(hours.iter().map(|(_, h)| h).sum::<u32>(), 40);
+```
+
+A pair of discrete types is itself discrete, so a pair indexes a 2-D array:
+
+```rust
+use adars::{DArray, RangedU8};
+
+type Row = RangedU8<1, 3>;
+type Col = RangedU8<1, 3>;
+let mut board: DArray<(Row, Col), char, 9> = DArray::filled('.');
+board[(Row::lit::<2>(), Col::lit::<2>())] = 'X';
+```
+
+## Subtypes with predicates
+
+```rust
+use adars::subtype;
+
+subtype! {
+    #[derive(Debug, Clone)]
+    pub subtype NonEmpty is String where |s| !s.is_empty();
+}
+
+assert!(NonEmpty::new(String::new()).is_err());
+let name = NonEmpty::new("Ada".to_string()).unwrap();
+assert_eq!(name.len(), 3);   // derefs to the base type
+```
+
+## Protected objects
+
+Entries wait on a barrier. The barrier is checked again after every change,
+so callers never write `notify` or a wait loop.
+
+```rust
+use std::{collections::VecDeque, sync::Arc, thread};
+use adars::Protected;
+
+const CAP: usize = 4;
+let buf = Arc::new(Protected::new(VecDeque::new()));
+
+let producer = {
+    let buf = buf.clone();
+    thread::spawn(move || {
+        for i in 0..100 {
+            buf.entry(|q| q.len() < CAP, |q| q.push_back(i));   // entry Put when not full
+        }
+    })
+};
+let total: i32 = (0..100)
+    .map(|_| buf.entry(|q| !q.is_empty(), |q| q.pop_front().unwrap()))  // entry Get when not empty
+    .sum();
+producer.join().unwrap();
+assert_eq!(total, (0..100).sum());
+```
+
+## Roadmap
+
+- Contracts: `#[pre]`, `#[post]` with `old(..)`, and type invariants checked
+  when a `pub fn` returns, with optional Kani/Creusot output.
+- Modular types for any modulus (`mod 24`) and decimal fixed point
+  (`delta 0.01 digits 12`).
+- Representation clauses: a bit layout declared separately from the logical
+  type.
+- Distinct ranged types (Ada `type` vs `subtype`). Today two aliases with the
+  same bounds are the same type.

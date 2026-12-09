@@ -1,0 +1,22 @@
+[workspace]
+members = [".", "adars_derive"]
+resolver = "3"
+
+[package]
+name = "adars"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Ada's best ideas for Rust: range-constrained subtypes, discrete types, arrays indexed by any discrete type, predicates and protected objects."
+keywords = ["ada", "ranged", "bounded", "safety", "concurrency"]
+categories = ["rust-patterns", "no-std", "concurrency"]
+
+[features]
+default = ["std", "derive"]
+# `Protected<T>` needs threads; everything else is `no_std`.
+std = []
+derive = ["dep:adars_derive"]
+
+[dependencies]
+adars_derive = { path = "adars_derive", version = "0.1.0", optional = true }
