@@ -74,7 +74,7 @@ use core::fmt;
 use crate::{ModU8, ModU16, ModU32, ModU64};
 use crate::{RangedI8, RangedI16, RangedI32, RangedI64, RangedU8, RangedU16, RangedU32, RangedU64};
 
-/// A type that can live in a bit field of a [`layout`](crate::layout)
+/// A type that can live in a bit field of a [`#[layout]`](macro@crate::layout)
 /// struct.
 ///
 /// `to_raw` gives the field's bits, right-aligned, using at most `BITS`
