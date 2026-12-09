@@ -77,9 +77,24 @@ const fn rescale(raw: i128, from: u32, to: u32, round: bool) -> Option<i128> {
 
 /// A decimal fixed-point number: `DIGITS` significant digits, `SCALE` of
 /// them after the point. `DIGITS <= 18`, `SCALE <= DIGITS`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(transparent)]
 pub struct Decimal<const DIGITS: u32, const SCALE: u32>(i64);
+
+/// Zero. Invalid parameters fail to compile here too, as in every constant:
+///
+/// ```compile_fail
+/// let _ = adars::Decimal::<25, 2>::default();
+/// ```
+///
+/// ```compile_fail
+/// let _ = adars::Decimal::<3, 7>::DELTA;
+/// ```
+impl<const DIGITS: u32, const SCALE: u32> Default for Decimal<DIGITS, SCALE> {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
 
 impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     const VALID: () = assert!(
@@ -93,10 +108,16 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     };
 
     /// Zero.
-    pub const ZERO: Self = Self(0);
+    pub const ZERO: Self = {
+        let () = Self::VALID;
+        Self(0)
+    };
     /// The step between neighbouring values, `10^-SCALE`: Ada's `T'Delta`
     /// (and `T'Small`).
-    pub const DELTA: Self = Self(1);
+    pub const DELTA: Self = {
+        let () = Self::VALID;
+        Self(1)
+    };
     /// The largest value, all nines: Ada's `T'Last`.
     pub const MAX: Self = Self((Self::LIMIT - 1) as i64);
     /// The smallest value: Ada's `T'First`.
@@ -163,7 +184,9 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
                     prev_digit = true;
                 }
                 // `_` only between two digits, as in Ada.
-                b'_' if prev_digit && i + 1 < b.len() && b[i + 1].is_ascii_digit() => prev_digit = false,
+                b'_' if prev_digit && i + 1 < b.len() && b[i + 1].is_ascii_digit() => {
+                    prev_digit = false
+                }
                 b'.' if frac.is_none() && prev_digit => {
                     frac = Some(0);
                     prev_digit = false;
@@ -196,9 +219,12 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     /// const FEE: Money = Money::lit("2.505"); // too precise
     /// ```
     pub const fn lit(s: &str) -> Self {
+        let () = Self::VALID;
         match Self::parse(s) {
             Ok(v) => v,
-            Err(DecimalError::TooPrecise) => panic!("decimal literal has more fractional digits than the type"),
+            Err(DecimalError::TooPrecise) => {
+                panic!("decimal literal has more fractional digits than the type")
+            }
             Err(DecimalError::Overflow) => panic!("decimal literal exceeds the type's digits"),
             Err(_) => panic!("invalid decimal literal"),
         }
@@ -304,7 +330,9 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
 
     /// Convert to another decimal type, truncating extra fractional digits
     /// (Ada's conversion).
-    pub const fn convert<const D2: u32, const S2: u32>(self) -> Result<Decimal<D2, S2>, DecimalError> {
+    pub const fn convert<const D2: u32, const S2: u32>(
+        self,
+    ) -> Result<Decimal<D2, S2>, DecimalError> {
         match rescale(self.0 as i128, SCALE, S2, false) {
             Some(raw) => Decimal::<D2, S2>::from_wide(raw),
             None => Err(DecimalError::Overflow),
@@ -313,7 +341,9 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
 
     /// Convert to another decimal type, rounding half away from zero (Ada's
     /// `T'Round`).
-    pub const fn round<const D2: u32, const S2: u32>(self) -> Result<Decimal<D2, S2>, DecimalError> {
+    pub const fn round<const D2: u32, const S2: u32>(
+        self,
+    ) -> Result<Decimal<D2, S2>, DecimalError> {
         match rescale(self.0 as i128, SCALE, S2, true) {
             Some(raw) => Decimal::<D2, S2>::from_wide(raw),
             None => Err(DecimalError::Overflow),
@@ -420,15 +450,25 @@ impl<const D: u32, const S: u32> fmt::Display for Decimal<D, S> {
         // Build into a stack buffer so width, `+` and zero-padding flags
         // apply to the whole number; the sign goes through `pad_integral`.
         let mut buf = [0u8; 48];
-        let mut w = Writer { buf: &mut buf, len: 0 };
+        let mut w = Writer {
+            buf: &mut buf,
+            len: 0,
+        };
         let r = if S == 0 {
             fmt::write(&mut w, format_args!("{abs}"))
         } else {
-            fmt::write(&mut w, format_args!("{}.{:0width$}", abs / unit, abs % unit, width = S as usize))
+            fmt::write(
+                &mut w,
+                format_args!("{}.{:0width$}", abs / unit, abs % unit, width = S as usize),
+            )
         };
         r.map_err(|_| fmt::Error)?;
         let len = w.len;
-        f.pad_integral(self.0 >= 0, "", core::str::from_utf8(&buf[..len]).map_err(|_| fmt::Error)?)
+        f.pad_integral(
+            self.0 >= 0,
+            "",
+            core::str::from_utf8(&buf[..len]).map_err(|_| fmt::Error)?,
+        )
     }
 }
 
@@ -440,7 +480,10 @@ struct Writer<'a> {
 impl fmt::Write for Writer<'_> {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         let end = self.len + s.len();
-        self.buf.get_mut(self.len..end).ok_or(fmt::Error)?.copy_from_slice(s.as_bytes());
+        self.buf
+            .get_mut(self.len..end)
+            .ok_or(fmt::Error)?
+            .copy_from_slice(s.as_bytes());
         self.len = end;
         Ok(())
     }

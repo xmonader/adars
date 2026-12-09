@@ -4,6 +4,13 @@
 //! wraps around the modulus, so `ModU8<24>` hours add like a clock. Rust's
 //! `Wrapping` covers only power-of-two moduli. The modulus parameter is one
 //! size wider than the storage, so `ModU8<256>` uses the whole byte.
+//!
+//! An out-of-range modulus is a compile error wherever the type is used,
+//! literals included:
+//!
+//! ```compile_fail
+//! let h = adars::ModU8::<1000>::lit::<5>(); // 1000 does not fit a byte
+//! ```
 
 use core::fmt;
 use core::ops::{Add, AddAssign, BitAnd, BitOr, BitXor, Mul, MulAssign, Neg, Not, Sub, SubAssign};
@@ -15,9 +22,20 @@ use crate::{Discrete, ParseRangedError, RangeError};
 macro_rules! modular_type {
     ($(#[$doc:meta])* $name:ident, $t:ty, $m:ty) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         #[repr(transparent)]
         pub struct $name<const M: $m>($t);
+
+        /// Zero. An invalid modulus fails to compile here too:
+        ///
+        /// ```compile_fail
+        #[doc = concat!("let _ = adars::", stringify!($name), "::<0>::default();")]
+        /// ```
+        impl<const M: $m> Default for $name<M> {
+            fn default() -> Self {
+                Self::ZERO
+            }
+        }
 
         impl<const M: $m> $name<M> {
             const VALID: () = assert!(
@@ -61,12 +79,15 @@ macro_rules! modular_type {
                 Self(value.rem_euclid(M as i128) as $t)
             }
 
-            /// A literal checked at compile time.
+            /// A literal checked at compile time, against the modulus and for a
+            /// valid modulus:
             ///
             /// ```compile_fail
             #[doc = concat!("let h = adars::", stringify!($name), "::<24>::lit::<24>();")]
             /// ```
+
             pub const fn lit<const V: $t>() -> Self {
+                let () = Self::VALID;
                 const { assert!((V as $m) < M, "literal not below the modulus") };
                 Self(V)
             }
