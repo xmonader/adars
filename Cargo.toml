@@ -20,6 +20,14 @@ std = []
 derive = ["dep:adars_derive"]
 # Ada's `pragma Assertion_Policy (Ignore)`: contracts compile to nothing.
 assertion-policy-ignore = ["adars_derive?/assertion-policy-ignore"]
+# Emit contracts as Kani function contracts too, for
+# `cargo kani --features adars/kani -Z function-contracts`. Off by default, so
+# ordinary builds see no `cfg(kani)` attributes at all.
+kani = ["adars_derive?/kani"]
+
+[lints.rust]
+# `cfg(kani)` is set by the Kani verifier for the harnesses in src/proofs.rs.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [dependencies]
 adars_derive = { path = "adars_derive", version = "0.1.0", optional = true }

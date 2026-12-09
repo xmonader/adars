@@ -6,6 +6,7 @@ use proc_macro::{Delimiter, TokenStream, TokenTree};
 
 mod contracts;
 mod layout;
+mod quote;
 
 /// Precondition: Ada's `with Pre => Cond`. Checked when the function is
 /// entered, before its body runs.
@@ -14,7 +15,7 @@ mod layout;
 /// panics with the function name and the condition's text.
 #[proc_macro_attribute]
 pub fn pre(args: TokenStream, item: TokenStream) -> TokenStream {
-    contracts::expand_fn(contracts::Kind::Pre, args, item).unwrap_or_else(|e| contracts::error(&e))
+    contracts::expand_fn(contracts::Kind::Pre, args, item).unwrap_or_else(|e| quote::error(&e))
 }
 
 /// Postcondition: Ada's `with Post => Cond`. Checked when the function
@@ -24,7 +25,7 @@ pub fn pre(args: TokenStream, item: TokenStream) -> TokenStream {
 /// `expr` cloned on entry (Ada's `X'Old`).
 #[proc_macro_attribute]
 pub fn post(args: TokenStream, item: TokenStream) -> TokenStream {
-    contracts::expand_fn(contracts::Kind::Post, args, item).unwrap_or_else(|e| contracts::error(&e))
+    contracts::expand_fn(contracts::Kind::Post, args, item).unwrap_or_else(|e| quote::error(&e))
 }
 
 /// Type invariant: Ada's `with Type_Invariant => Cond`, placed on an inherent
@@ -36,7 +37,31 @@ pub fn post(args: TokenStream, item: TokenStream) -> TokenStream {
 /// between, as in Ada.
 #[proc_macro_attribute]
 pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
-    contracts::expand_invariant(args, item).unwrap_or_else(|e| contracts::error(&e))
+    contracts::expand_invariant(args, item).unwrap_or_else(|e| quote::error(&e))
+}
+
+/// Opt a `pub` method out of the `#[invariant]` check on its impl block,
+/// for example one whose result borrows `self` mutably in a way the macro
+/// cannot see. Outside an `#[invariant]` block it does nothing.
+#[proc_macro_attribute]
+pub fn skip_invariant(_args: TokenStream, item: TokenStream) -> TokenStream {
+    item
+}
+
+/// Internal: an invariant's entry condition for Kani, merged by a sibling
+/// `#[pre]`/`#[post]`. Expands to nothing on its own.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn __kani_requires(_args: TokenStream, item: TokenStream) -> TokenStream {
+    item
+}
+
+/// Internal: an invariant's exit condition for Kani, merged by a sibling
+/// `#[pre]`/`#[post]`. Expands to nothing on its own.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn __kani_ensures(_args: TokenStream, item: TokenStream) -> TokenStream {
+    item
 }
 
 /// Derive `adars::Discrete` for a fieldless enum.
@@ -47,16 +72,19 @@ pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
 /// declaration order that `index()` uses.
 #[proc_macro_derive(Discrete)]
 pub fn derive_discrete(input: TokenStream) -> TokenStream {
-    finish(parse_enum(input, "Discrete", false).map(|(name, variants)| {
-        let count = variants.len();
-        let mut to_index = String::new();
-        let mut from_index = String::new();
-        for (i, v) in variants.iter().enumerate() {
-            to_index.push_str(&format!("{name}::{v} => {i}usize,"));
-            from_index.push_str(&format!("{i}usize => ::core::option::Option::Some({name}::{v}),"));
-        }
-        format!(
-            "#[automatically_derived]
+    finish(
+        parse_enum(input, "Discrete", false).map(|(name, variants)| {
+            let count = variants.len();
+            let mut to_index = String::new();
+            let mut from_index = String::new();
+            for (i, v) in variants.iter().enumerate() {
+                to_index.push_str(&format!("{name}::{v} => {i}usize,"));
+                from_index.push_str(&format!(
+                    "{i}usize => ::core::option::Option::Some({name}::{v}),"
+                ));
+            }
+            format!(
+                "#[automatically_derived]
             impl ::adars::Discrete for {name} {{
                 const COUNT: usize = {count}usize;
                 #[inline]
@@ -68,8 +96,9 @@ pub fn derive_discrete(input: TokenStream) -> TokenStream {
                     match index {{ {from_index} _ => ::core::option::Option::None }}
                 }}
             }}"
-        )
-    }))
+            )
+        }),
+    )
 }
 
 /// Derive `adars::BitField` for a fieldless enum: Ada's enumeration
@@ -82,10 +111,17 @@ pub fn derive_discrete(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(BitField)]
 pub fn derive_bitfield(input: TokenStream) -> TokenStream {
     finish(parse_enum(input, "BitField", true).map(|(name, variants)| {
-        let codes: Vec<String> = variants.iter().map(|v| format!("{name}::{v} as u64")).collect();
+        let codes: Vec<String> = variants
+            .iter()
+            .map(|v| format!("{name}::{v} as u64"))
+            .collect();
         let arms: String = variants
             .iter()
-            .map(|v| format!("r if r == {name}::{v} as u64 => ::core::option::Option::Some({name}::{v}),"))
+            .map(|v| {
+                format!(
+                    "r if r == {name}::{v} as u64 => ::core::option::Option::Some({name}::{v}),"
+                )
+            })
             .collect();
         format!(
             "#[automatically_derived]
@@ -123,7 +159,7 @@ pub fn derive_bitfield(input: TokenStream) -> TokenStream {
 /// are compile errors. Bit 0 is the least significant.
 #[proc_macro_attribute]
 pub fn layout(args: TokenStream, item: TokenStream) -> TokenStream {
-    layout::expand(args, item).unwrap_or_else(|e| contracts::error(&e))
+    layout::expand(args, item).unwrap_or_else(|e| quote::error(&e))
 }
 
 /// Declare distinct types: `pub type Meters is new Decimal<9, 3>;`.
@@ -133,56 +169,85 @@ pub fn layout(args: TokenStream, item: TokenStream) -> TokenStream {
 /// type, so `Meters(x)` converts as in Ada. See `adars::Distinct`.
 #[proc_macro]
 pub fn distinct(input: TokenStream) -> TokenStream {
-    finish(expand_distinct(input))
+    expand_distinct(input)
 }
 
-fn expand_distinct(input: TokenStream) -> Result<String, String> {
-    let mut out = String::new();
+fn expand_distinct(input: TokenStream) -> TokenStream {
+    match distinct_decls(input) {
+        Ok(ts) => ts,
+        Err(msg) => quote::error(&msg),
+    }
+}
+
+fn distinct_decls(input: TokenStream) -> Result<TokenStream, String> {
+    use proc_macro::{Ident, Span};
+    let mut out = TokenStream::new();
     let mut iter = input.into_iter().peekable();
     while iter.peek().is_some() {
-        let mut attrs = String::new();
-        let mut vis = String::new();
-        // Attributes, then visibility, up to `type`.
+        // `#[cfg]`-like attributes go on every generated item, so a
+        // configured-out declaration leaves nothing behind. Others (docs)
+        // go on the type alias.
+        let mut cfg_attrs = TokenStream::new();
+        let mut attrs = TokenStream::new();
+        let mut vis = TokenStream::new();
         loop {
             match iter.next() {
-                Some(TokenTree::Punct(p)) if p.as_char() == '#' => match iter.next() {
-                    Some(g @ TokenTree::Group(_)) => attrs.push_str(&format!("#{g} ")),
+                Some(hash @ TokenTree::Punct(_)) if hash.to_string() == "#" => match iter.next() {
+                    Some(TokenTree::Group(g)) => {
+                        let first = g.stream().into_iter().next().map(|t| t.to_string());
+                        let target = match first.as_deref() {
+                            Some("cfg") | Some("cfg_attr") => &mut cfg_attrs,
+                            _ => &mut attrs,
+                        };
+                        target.extend([hash, TokenTree::Group(g)]);
+                    }
                     _ => return Err("expected an attribute after `#`".into()),
                 },
                 Some(TokenTree::Ident(id)) if id.to_string() == "type" => break,
-                Some(tt) => vis.push_str(&format!("{tt} ")),
+                Some(tt) => vis.extend([tt]),
                 None => return Err("expected `type Name is new Base;`".into()),
             }
         }
         let name = match iter.next() {
-            Some(TokenTree::Ident(id)) => id.to_string(),
+            Some(TokenTree::Ident(id)) => id,
             _ => return Err("expected a type name after `type`".into()),
         };
+        let plain = name.to_string().trim_start_matches("r#").to_string();
         for kw in ["is", "new"] {
             match iter.next() {
                 Some(TokenTree::Ident(id)) if id.to_string() == kw => {}
-                _ => return Err(format!("expected `type {name} is new Base;`")),
+                _ => return Err(format!("expected `type {plain} is new Base;`")),
             }
         }
-        let mut base = String::new();
+        let mut base = TokenStream::new();
         loop {
             match iter.next() {
                 Some(TokenTree::Punct(p)) if p.as_char() == ';' => break,
-                Some(tt) => base.push_str(&format!("{tt} ")),
-                None => return Err(format!("missing `;` after the declaration of `{name}`")),
+                Some(tt) => base.extend([tt]),
+                None => return Err(format!("missing `;` after the declaration of `{plain}`")),
             }
         }
-        if base.trim().is_empty() {
-            return Err(format!("`{name}` needs a base type"));
+        if base.is_empty() {
+            return Err(format!("`{plain}` needs a base type"));
         }
-        let tag = format!("__adars_distinct_{name}");
-        out.push_str(&format!(
-            "#[doc(hidden)] #[allow(non_camel_case_types)] {vis} enum {tag} {{}}
-            impl ::adars::DistinctTag for {tag} {{ const NAME: &'static str = {name:?}; }}
-            {attrs} {vis} type {name} = ::adars::Distinct<{base}, {tag}>;
-            #[doc = {doc:?}] #[allow(non_snake_case)] #[inline]
-            {vis} const fn {name}(base: {base}) -> {name} {{ ::adars::Distinct::new(base) }}",
-            doc = format!("Convert to the distinct type `{name}`.")
+        let tag = TokenStream::from(TokenTree::Ident(Ident::new(
+            &format!("__adars_distinct_{plain}"),
+            Span::call_site(),
+        )));
+        let name = TokenStream::from(TokenTree::Ident(name));
+        let name_lit = TokenStream::from(TokenTree::Literal(proc_macro::Literal::string(&plain)));
+        let doc = TokenStream::from(TokenTree::Literal(proc_macro::Literal::string(&format!(
+            "Convert to the distinct type `{plain}`."
+        ))));
+        // __S0 cfg attrs, __S1 other attrs, __S2 vis, __S3 name, __S4 base,
+        // __S5 tag, __S6 name literal, __S7 constructor doc.
+        out.extend(quote::q(
+            "__S0 #[doc(hidden)] #[allow(non_camel_case_types)] __S2 enum __S5 {}
+            __S0 impl ::adars::DistinctTag for __S5 { const NAME: &'static str = __S6; }
+            __S0 __S1 __S2 type __S3 = ::adars::Distinct<__S4, __S5>;
+            __S0 #[doc = __S7] #[allow(non_snake_case)] #[inline]
+            __S2 const fn __S3(base: __S4) -> __S3 { ::adars::Distinct::new(base) }",
+            &[cfg_attrs, attrs, vis, name, base, tag, name_lit, doc],
         ));
     }
     Ok(out)
@@ -191,12 +256,16 @@ fn expand_distinct(input: TokenStream) -> Result<String, String> {
 fn finish(code: Result<String, String>) -> TokenStream {
     match code {
         Ok(code) => code.parse().expect("adars_derive generated invalid Rust"),
-        Err(msg) => contracts::error(&msg),
+        Err(msg) => quote::error(&msg),
     }
 }
 
 /// The name and variants of a fieldless, non-generic enum.
-fn parse_enum(input: TokenStream, what: &str, allow_discriminants: bool) -> Result<(String, Vec<String>), String> {
+fn parse_enum(
+    input: TokenStream,
+    what: &str,
+    allow_discriminants: bool,
+) -> Result<(String, Vec<String>), String> {
     let mut tokens = input.into_iter();
 
     // Find `enum <Name>`, skipping attributes and visibility.
@@ -222,7 +291,11 @@ fn parse_enum(input: TokenStream, what: &str, allow_discriminants: bool) -> Resu
         Some(TokenTree::Punct(p)) if p.as_char() == '<' => {
             return Err(format!("{what} cannot be derived for generic enums"));
         }
-        _ => return Err(format!("{what} cannot be derived for enums with a where clause")),
+        _ => {
+            return Err(format!(
+                "{what} cannot be derived for enums with a where clause"
+            ));
+        }
     };
 
     let mut variants = Vec::new();
@@ -238,7 +311,9 @@ fn parse_enum(input: TokenStream, what: &str, allow_discriminants: bool) -> Resu
                 let variant = id.to_string();
                 match iter.peek() {
                     Some(TokenTree::Group(_)) => {
-                        return Err(format!("variant `{variant}` has fields; {what} needs a fieldless enum"));
+                        return Err(format!(
+                            "variant `{variant}` has fields; {what} needs a fieldless enum"
+                        ));
                     }
                     Some(TokenTree::Punct(p)) if p.as_char() == '=' => {
                         if !allow_discriminants {
@@ -247,11 +322,20 @@ fn parse_enum(input: TokenStream, what: &str, allow_discriminants: bool) -> Resu
                                  {what} positions follow declaration order"
                             ));
                         }
-                        // Skip the discriminant expression.
+                        // Skip the discriminant expression, up to a comma
+                        // outside any `<..>` (as in `pick::<1, 2>()`).
+                        let mut depth = 0i32;
+                        let mut prev_dash = false;
                         while let Some(t) = iter.peek() {
-                            if matches!(t, TokenTree::Punct(p) if p.as_char() == ',') {
-                                break;
+                            match t {
+                                TokenTree::Punct(p) if p.as_char() == ',' && depth == 0 => break,
+                                TokenTree::Punct(p) if p.as_char() == '<' => depth += 1,
+                                TokenTree::Punct(p) if p.as_char() == '>' && !prev_dash => {
+                                    depth -= 1
+                                }
+                                _ => {}
                             }
+                            prev_dash = matches!(t, TokenTree::Punct(p) if p.as_char() == '-');
                             iter.next();
                         }
                     }

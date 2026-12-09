@@ -12,3 +12,5 @@ proc-macro = true
 [features]
 # Ada's `pragma Assertion_Policy (Ignore)`: contracts expand to nothing.
 assertion-policy-ignore = []
+# Also emit contracts as Kani function contracts under `cfg(kani)`.
+kani = []

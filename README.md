@@ -267,9 +267,11 @@ assert!(Status::from_bits(0b0011_1010).is_err());   // mode 2 is not a Mode
 `#[pre]` is checked on entry. `#[post]` is checked on every exit, including
 early `return` and `?`. In a postcondition, `result` is the return value and
 `old(expr)` is `expr` cloned on entry. `#[invariant]` on an inherent `impl`
-block is checked when every `pub` method returns, and on every `pub`
-function returning `Self`. As in Ada, private helpers may break it in
-between.
+block is checked when every `pub` method borrowing `self` returns, and on
+the result of every `pub` function returning `Self`, `Option<Self>` or
+`Result<Self, E>`. As in Ada, private helpers may break it in between.
+Methods whose result may borrow `self` mutably, and `const` or `async`
+methods, are not checked; `#[skip_invariant]` opts out any other.
 
 ```rust
 use adars::{invariant, post, pre};
@@ -309,8 +311,45 @@ precondition failed in `deposit`: self.balance + amount <= self.limit (over the 
 ```
 
 Enable the `assertion-policy-ignore` feature (Ada's `pragma Assertion_Policy
-(Ignore)`) to compile every contract to nothing.
+(Ignore)`) to compile every contract to nothing. Cargo unifies features, so
+any crate in the build that enables it turns contracts off for all.
+
+### Proving contracts with Kani
+
+With the `kani` feature, the same contracts are also emitted as
+[Kani](https://github.com/model-checking/kani) function contracts, as SPARK
+proves Ada's. `#[pre]` becomes `kani::requires`, `#[post]` (with `old` and
+`result`) a `kani::ensures`, and an invariant is assumed on entry to a
+method and proved on exit. A harness then proves a function for every
+input instead of the inputs a test happens to pick:
+
+```rust,ignore
+#[kani::proof_for_contract(Account::deposit)]
+fn deposit_meets_its_contract() {
+    let mut a = Account { balance: kani::any(), limit: kani::any() };
+    a.deposit(kani::any());
+}
+```
+
+```text
+cargo kani --features adars/kani -Z function-contracts
+```
+
+Notes:
+
+- A method that changes `self` needs `#[cfg_attr(kani, kani::modifies(self))]`.
+- All postconditions of a function are joined into one `ensures`, which
+  Kani needs when any of them uses `old`.
+- Postconditions are not emitted for `async` or `const` functions or for
+  results that borrow mutably or are `impl Trait`.
+- Crates using the feature should declare `cfg(kani)` in
+  `[lints.rust] unexpected_cfgs`, as this crate does.
+
+`src/proofs.rs` holds this crate's own harnesses: the arithmetic of ranged,
+modular and decimal types, the discrete and layout encodings, and contract
+proofs.
 
 ## Roadmap
 
-- Contracts emitted as Kani/Creusot annotations, for proof instead of testing.
+- Creusot annotations, for deductive proofs of loops and recursion.
+- Bounded strings and containers (`Ada.Containers.Bounded_*`).

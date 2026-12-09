@@ -6,7 +6,7 @@ struct Field {
     /// The field's tokens with its `#[bits]` attribute removed.
     tokens: Vec<TokenTree>,
     name: String,
-    ty: String,
+    ty: TokenStream,
     lo: u32,
     hi: u32,
 }
@@ -17,10 +17,15 @@ fn is_punct(tt: &TokenTree, c: char) -> bool {
 
 /// `n`, `lo..=hi` or `lo..hi`, as an inclusive bit range.
 fn parse_bits(args: &TokenStream, field: &str) -> Result<(u32, u32), String> {
-    let text: String = args.to_string().chars().filter(|c| !c.is_whitespace()).collect();
+    let text: String = args
+        .to_string()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
     let num = |s: &str| {
-        s.parse::<u32>()
-            .map_err(|_| format!("field `{field}`: #[bits] takes `n`, `lo..=hi` or `lo..hi`, not `{text}`"))
+        s.parse::<u32>().map_err(|_| {
+            format!("field `{field}`: #[bits] takes `n`, `lo..=hi` or `lo..hi`, not `{text}`")
+        })
     };
     if let Some((lo, hi)) = text.split_once("..=") {
         Ok((num(lo)?, num(hi)?))
@@ -102,7 +107,13 @@ fn parse_field(chunk: Vec<TokenTree>) -> Result<Field, String> {
     if lo > hi {
         return Err(format!("field `{name}`: bit range is reversed"));
     }
-    Ok(Field { tokens, name, ty: ty.to_string(), lo, hi })
+    Ok(Field {
+        tokens,
+        name,
+        ty,
+        lo,
+        hi,
+    })
 }
 
 pub fn expand(args: TokenStream, item: TokenStream) -> Result<TokenStream, String> {
@@ -157,16 +168,24 @@ pub fn expand(args: TokenStream, item: TokenStream) -> Result<TokenStream, Strin
         new_body.extend(f.tokens.iter().cloned());
         new_body.extend(",".parse::<TokenStream>().unwrap());
     }
-    tokens.push(TokenTree::Group(Group::new(Delimiter::Brace, new_body.into_iter().collect())));
+    tokens.push(TokenTree::Group(Group::new(
+        Delimiter::Brace,
+        new_body.into_iter().collect(),
+    )));
     let mut out: TokenStream = tokens.into_iter().collect();
 
     let bytes = width / 8;
     let mut asserts = String::new();
     let mut encode = String::new();
     let mut decode = String::new();
-    let mut doc = format!("Representation clause of `{name}` in a `{storage}`:\n\n| field | bits |\n|---|---|\n");
-    for f in &fields {
-        let (fname, ty, lo, hi) = (&f.name, &f.ty, f.lo, f.hi);
+    let mut doc = format!(
+        "Representation clause of `{name}` in a `{storage}`:\n\n| field | bits |\n|---|---|\n"
+    );
+    // Field types are spliced in as tokens (`__S<i>`), never re-parsed text.
+    let slots: Vec<TokenStream> = fields.iter().map(|f| f.ty.clone()).collect();
+    for (i, f) in fields.iter().enumerate() {
+        let (fname, lo, hi) = (&f.name, f.lo, f.hi);
+        let ty = format!("__S{i}");
         let w = hi - lo + 1;
         asserts.push_str(&format!(
             "::core::assert!(<{ty} as ::adars::BitField>::BITS <= {w}, {msg:?});",
@@ -228,6 +247,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> Result<TokenStream, Strin
             }}
         }}"
     );
-    out.extend(generated.parse::<TokenStream>().map_err(|e| format!("adars_derive: {e:?}"))?);
+    out.extend(crate::quote::q(&generated, &slots));
     Ok(out)
 }

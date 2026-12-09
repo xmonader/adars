@@ -50,7 +50,7 @@ for arg in "$@"; do
             ;;
         --kani)
             step "Kani"
-            CARGO_TARGET_DIR="$PWD/target/kani" cargo kani --workspace
+            CARGO_TARGET_DIR="$PWD/target/kani" cargo kani --features kani -Z function-contracts
             ;;
         *) echo "unknown option $arg" >&2; exit 2 ;;
     esac

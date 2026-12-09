@@ -3,10 +3,14 @@
 #![warn(missing_docs)]
 #![doc = include_str!("../README.md")]
 
+// Lets the crate's own code use its derive macros, which expand to
+// `::adars::...` paths.
+extern crate self as adars;
+
 mod darray;
 pub mod decimal;
-mod distinct;
 mod discrete;
+mod distinct;
 pub mod layout;
 pub mod modular;
 pub mod ranged;
@@ -14,25 +18,27 @@ mod subtype;
 
 #[cfg(feature = "std")]
 pub mod periodic;
+#[cfg(all(kani, feature = "kani"))]
+mod proofs;
 #[cfg(feature = "std")]
 mod protected;
 #[cfg(feature = "std")]
 pub mod rendezvous;
 
 pub use darray::DArray;
-pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
 pub use decimal::{Decimal, DecimalError};
 pub use discrete::{Discrete, DiscreteRange};
+pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
 pub use layout::{BitField, LayoutError};
 pub use modular::{ModU8, ModU16, ModU32, ModU64};
 pub use ranged::{
-    ParseRangedError, RangeError, RangedI8, RangedI16, RangedI32, RangedI64, RangedIsize, RangedU8, RangedU16,
-    RangedU32, RangedU64, RangedUsize,
+    ParseRangedError, RangeError, RangedI8, RangedI16, RangedI32, RangedI64, RangedIsize, RangedU8,
+    RangedU16, RangedU32, RangedU64, RangedUsize,
 };
 pub use subtype::PredicateError;
 
 #[cfg(feature = "std")]
-pub use periodic::{delay_until, Periodic, Tick};
+pub use periodic::{Periodic, Tick, delay_until};
 #[cfg(feature = "std")]
 pub use protected::Protected;
 #[cfg(feature = "std")]
@@ -44,7 +50,11 @@ pub use adars_derive::{BitField, Discrete};
 
 /// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
 #[cfg(feature = "derive")]
-pub use adars_derive::{invariant, post, pre};
+pub use adars_derive::{invariant, post, pre, skip_invariant};
+
+#[doc(hidden)]
+#[cfg(feature = "derive")]
+pub use adars_derive::{__kani_ensures, __kani_requires};
 
 /// `distinct!`: Ada's `type T is new B`. See [`Distinct`].
 #[cfg(feature = "derive")]
