@@ -623,8 +623,8 @@ is divisible by it.
   `modulo` to convert a wider integer.
 - **Same modulus only.** `ModU8<24>` and `ModU8<12>` do not combine. There
   is no widening or narrowing conversion between moduli.
-- **No division, no `%`, no `Sum`, no `Product`.** Fold with `+` and `*`
-  yourself, and divide with `inverse`.
+- **No division, no `%`.** Divide with `inverse`. `Sum` and `Product` wrap
+  like `+` and `*`: `hours.iter().sum::<Hour>()`.
 - **`pow` takes a `u32` exponent.** For larger exponents reduce the exponent
   first, using the group order for a prime modulus.
 - **`inverse` is `None` for non-units.** `0` and any value sharing a factor

@@ -558,3 +558,69 @@ fn contract_messages_print_like_source() {
             .ends_with("self.v.iter().all(|b| *b < 10) && self.v[0..1] == [1] && -x <= 0")
     );
 }
+
+/// Modular values compare with the base type on the right, like ranged
+/// ones. (Base on the left is deliberately absent: see the ranged docs.)
+#[test]
+fn modular_orders_against_the_base_type() {
+    use adars::ModU8;
+    let h = ModU8::<24>::lit::<7>();
+    assert!(h == 7u8 && h < 8u8 && h > 6u8);
+    // Adding `impl PartialEq<Ranged..> for i32` would break this inference:
+    let total: i32 = 4950;
+    assert_eq!(total, (0..100).sum());
+}
+
+/// Integer text outside the range is a range error with its value, even
+/// beyond the base type.
+#[test]
+fn parse_out_of_range_reports_the_value() {
+    use adars::{ModU8, ParseRangedError, RangedU8};
+    for (text, value) in [("300", 300), ("101", 101), ("-5", -5)] {
+        match text.parse::<RangedU8<0, 100>>() {
+            Err(ParseRangedError::Range(e)) => assert_eq!(e.value, value),
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+    assert!(matches!(
+        "x".parse::<RangedU8<0, 100>>(),
+        Err(ParseRangedError::Int(_))
+    ));
+    match "300".parse::<ModU8<24>>() {
+        Err(ParseRangedError::Range(e)) => assert_eq!((e.value, e.min, e.max), (300, 0, 23)),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!("23".parse::<ModU8<24>>().unwrap(), 23u8);
+}
+
+#[test]
+fn ranged_checked_div_rem_neg_and_sum() {
+    use adars::{RangedI8, RangedU8};
+    type Pct = RangedU8<10, 100>;
+    let p = Pct::lit::<90>();
+    assert_eq!(p.checked_div(3).unwrap(), 30u8);
+    assert_eq!(p.checked_div(10).unwrap_err().value, 9);
+    assert_eq!(p.checked_rem(7).unwrap_err().value, 6);
+    type T = RangedI8<-10, 5>;
+    assert_eq!(T::lit::<-5>().checked_neg().unwrap(), 5i8);
+    assert_eq!(T::lit::<-10>().checked_neg().unwrap_err().value, 10);
+    let total: u8 = [Pct::lit::<60>(), Pct::lit::<50>()].iter().sum();
+    assert_eq!(total, 110);
+}
+
+#[test]
+#[should_panic(expected = "attempt to divide by zero")]
+fn ranged_checked_div_by_zero_panics() {
+    let _ = adars::RangedU8::<0, 9>::lit::<4>().checked_div(0);
+}
+
+#[test]
+fn modular_sum_and_product_wrap() {
+    use adars::ModU8;
+    type H = ModU8<24>;
+    let hours = [H::lit::<20>(), H::lit::<5>(), H::lit::<3>()];
+    assert_eq!(hours.iter().sum::<H>(), 4u8);
+    assert_eq!(hours.into_iter().product::<H>(), (20 * 5 * 3 % 24) as u8);
+    assert_eq!(std::iter::empty::<H>().product::<H>(), 1u8);
+    assert_eq!(std::iter::empty::<ModU8<1>>().product::<ModU8<1>>(), 0u8);
+}

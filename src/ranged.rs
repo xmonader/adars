@@ -236,6 +236,60 @@ macro_rules! ranged_type {
             pub fn checked_mul(self, rhs: $t) -> Result<Self, RangeError> {
                 Self::from_wide((self.0 as i128).saturating_mul(rhs as i128))
             }
+
+            /// `self / rhs` as a value of this range, truncated toward zero
+            /// like integer division. Computed in `i128`.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the quotient is outside the range.
+            ///
+            /// # Panics
+            ///
+            /// If `rhs` is zero, like integer division.
+            pub fn checked_div(self, rhs: $t) -> Result<Self, RangeError> {
+                assert!(rhs != 0, "attempt to divide by zero");
+                Self::from_wide(self.0 as i128 / rhs as i128)
+            }
+
+            /// `self % rhs` as a value of this range, with the sign of `self`
+            /// like integer remainder. Computed in `i128`.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the remainder is outside the range.
+            ///
+            /// # Panics
+            ///
+            /// If `rhs` is zero, like integer remainder.
+            pub fn checked_rem(self, rhs: $t) -> Result<Self, RangeError> {
+                assert!(rhs != 0, "attempt to calculate the remainder with a divisor of zero");
+                Self::from_wide(self.0 as i128 % rhs as i128)
+            }
+
+            /// `-self` as a value of this range. Computed in `i128`.
+            ///
+            /// # Errors
+            ///
+            /// A [`RangeError`] if the negation is outside the range.
+            pub fn checked_neg(self) -> Result<Self, RangeError> {
+                Self::from_wide(-(self.0 as i128))
+            }
+        }
+
+        /// Sums in the base type, as Ada's arithmetic does: the total may lie
+        /// outside the range. Overflow of the base type behaves as for a sum
+        /// of plain integers.
+        impl<const MIN: $t, const MAX: $t> core::iter::Sum<$name<MIN, MAX>> for $t {
+            fn sum<I: Iterator<Item = $name<MIN, MAX>>>(iter: I) -> $t {
+                iter.map(|v| v.0).sum()
+            }
+        }
+
+        impl<'a, const MIN: $t, const MAX: $t> core::iter::Sum<&'a $name<MIN, MAX>> for $t {
+            fn sum<I: Iterator<Item = &'a $name<MIN, MAX>>>(iter: I) -> $t {
+                iter.map(|v| v.0).sum()
+            }
         }
 
         ranged_ops!($name, $t, Add add +, Sub sub -, Mul mul *, Div div /, Rem rem %);
@@ -267,6 +321,11 @@ macro_rules! ranged_type {
             }
         }
 
+        /// Comparison with the base type, with the ranged value on the left
+        /// (`r == 5`). There is deliberately no `5 == r`: an impl of
+        /// `PartialEq<RangedI32<..>> for i32` would make every `i32 == x`
+        /// whose right side is inferred (`n == iter.sum()`) ambiguous, in
+        /// every crate that depends on adars. Write `5 == r.get()`.
         impl<const MIN: $t, const MAX: $t> PartialEq<$t> for $name<MIN, MAX> {
             fn eq(&self, other: &$t) -> bool {
                 self.0 == *other
@@ -295,9 +354,12 @@ macro_rules! ranged_type {
         /// Parses the base type, then checks the range (Ada's `'Value`).
         impl<const MIN: $t, const MAX: $t> FromStr for $name<MIN, MAX> {
             type Err = ParseRangedError;
+            /// Text that is an integer but outside the range, even outside
+            /// the base type (`"300"` for a `RangedU8`), is a `Range` error
+            /// carrying the value; other text is an `Int` error.
             fn from_str(s: &str) -> Result<Self, ParseRangedError> {
-                let v: $t = s.parse().map_err(ParseRangedError::Int)?;
-                Self::new(v).map_err(ParseRangedError::Range)
+                let v: i128 = s.parse().map_err(ParseRangedError::Int)?;
+                Self::from_wide(v).map_err(ParseRangedError::Range)
             }
         }
 

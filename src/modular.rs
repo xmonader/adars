@@ -263,6 +263,38 @@ macro_rules! modular_type {
             }
         }
 
+        impl<const M: $m> PartialOrd<$t> for $name<M> {
+            fn partial_cmp(&self, other: &$t) -> Option<core::cmp::Ordering> {
+                self.0.partial_cmp(other)
+            }
+        }
+
+        /// Sums modulo `M`.
+        impl<const M: $m> core::iter::Sum for $name<M> {
+            fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+                iter.fold(Self::ZERO, |a, b| a + b)
+            }
+        }
+
+        impl<'a, const M: $m> core::iter::Sum<&'a $name<M>> for $name<M> {
+            fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
+                iter.fold(Self::ZERO, |a, b| a + *b)
+            }
+        }
+
+        /// Multiplies modulo `M`.
+        impl<const M: $m> core::iter::Product for $name<M> {
+            fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
+                iter.fold(Self::modulo(1), |a, b| a * b)
+            }
+        }
+
+        impl<'a, const M: $m> core::iter::Product<&'a $name<M>> for $name<M> {
+            fn product<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
+                iter.fold(Self::modulo(1), |a, b| a * *b)
+            }
+        }
+
         impl<const M: $m> fmt::Debug for $name<M> {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 write!(f, "{}<{}>({})", stringify!($name), M, self.0)
@@ -277,9 +309,16 @@ macro_rules! modular_type {
 
         impl<const M: $m> FromStr for $name<M> {
             type Err = ParseRangedError;
+            /// An integer outside `0 .. M` (even outside the storage type) is
+            /// a `Range` error carrying the value; like `new`, parsing does
+            /// not wrap. Other text is an `Int` error.
             fn from_str(s: &str) -> Result<Self, ParseRangedError> {
-                let v: $t = s.parse().map_err(ParseRangedError::Int)?;
-                Self::new(v).map_err(ParseRangedError::Range)
+                let v: i128 = s.parse().map_err(ParseRangedError::Int)?;
+                if v >= 0 && (v as u128) < M as u128 {
+                    Ok(Self(v as $t))
+                } else {
+                    Err(ParseRangedError::Range(RangeError { value: v, min: 0, max: (M - 1) as i128 }))
+                }
             }
         }
 

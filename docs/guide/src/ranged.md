@@ -359,8 +359,22 @@ A 64-bit product can exceed `i128`. In that case `checked_mul` saturates the
 reported `value` at `i128::MAX` or `i128::MIN`, and the result is still an
 error, because nothing outside the range is returned.
 
-There is no `checked_div`, `checked_rem` or `checked_neg` method. Divide the
-base values and convert back with `new` or `clamp`.
+`checked_div`, `checked_rem` and `checked_neg` complete the set. Division
+truncates toward zero and remainder takes the sign of `self`, as for plain
+integers; dividing by zero panics, as it does for integers.
+
+```rust
+type Pct = adars::RangedU8<10, 100>;
+
+let p = Pct::lit::<90>();
+assert_eq!(p.checked_div(3).unwrap(), 30);
+assert_eq!(p.checked_div(10).unwrap_err().value, 9); // below 10
+assert_eq!(p.checked_rem(7).unwrap_err().value, 6);
+
+type Offset = adars::RangedI8<-10, 5>;
+assert_eq!(Offset::lit::<-5>().checked_neg().unwrap(), 5);
+assert!(Offset::lit::<-10>().checked_neg().is_err()); // 10 > 5
+```
 
 ### Closed arithmetic on distinct ranged types
 
@@ -750,13 +764,17 @@ match "250".parse::<Percent>() {
     Ok(_) => unreachable!(),
 }
 
-// ...but 300 does not fit a u8 at all, so the base parse fails first.
+// Values outside the base type are range errors too, with the exact value.
 let e = "300".parse::<Percent>().unwrap_err();
-assert!(matches!(e, ParseRangedError::Int(_)));
-assert_eq!(e.to_string(), "number too large to fit in target type");
+assert!(matches!(e, ParseRangedError::Range(_)));
+assert_eq!(e.to_string(), "value 300 not in range 0 ..= 100");
 
 let e = "-1".parse::<Percent>().unwrap_err();
-assert_eq!(e.to_string(), "invalid digit found in string");
+assert_eq!(e.to_string(), "value -1 not in range 0 ..= 100");
+
+// Text that is not an integer at all is an `Int` error.
+let e = "lots".parse::<Percent>().unwrap_err();
+assert!(matches!(e, ParseRangedError::Int(_)));
 ```
 
 Both errors implement `source()`, so error reporters can walk to the
@@ -768,13 +786,14 @@ underlying `ParseIntError` or `RangeError`.
   forget to convert it back, nothing complains until you do. Prefer
   `checked_add` when the result goes back into a ranged value, and use a
   [distinct](distinct.md) ranged type when you want every operator to check.
-- **Out-of-range text can hide behind a base error.** For a `RangedU8`,
-  `"300"` is `Int`, not `Range`, because it does not fit a `u8`. Handle both
-  variants.
 - **The comparison with a base integer is one-sided.** `p == 50` compiles,
-  `50 == p` does not.
-- **No `Default`, no `Sum`, no `Add<Output = Self>`.** These would hide the
-  check. Fold with `checked_add`.
+  `50 == p` does not, and that is deliberate: an impl of
+  `PartialEq<RangedI32<..>> for i32` would make every `i32 == x` whose right
+  side is inferred (`n == iter.sum()`) ambiguous in every crate that depends
+  on adars. Write `50 == p.get()`.
+- **No `Default`, no `Add<Output = Self>`.** These would hide the check.
+  Summing ranged values gives the base type (`let total: u8 = xs.iter().sum()`),
+  like any ranged arithmetic; fold with `checked_add` to stay in range.
 - **No cross-base conversion method.** Go through `get()`.
 - **`RangedIsize` and `RangedUsize` are not `BitField`.** Their width is
   platform dependent, so they cannot describe a fixed layout. They are
