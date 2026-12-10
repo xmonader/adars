@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-10
+
+### Added
+
+- Ranged types: `checked_div`, `checked_rem`, `checked_neg`, and `Sum`
+  into the base type.
+- Modular types: `Sum`, `Product`, and `PartialOrd` with the storage type.
+- `RangedIsize` and `RangedUsize` implement `BitField`.
+- `#[derive(BitField)]` accepts negative discriminants, stored in two's
+  complement in as few bits as the codes need (they used to become 64-bit
+  codes).
+
+### Changed
+
+- Parsing integer text outside a ranged or modular type's range now gives
+  `ParseRangedError::Range` with the value, even when the value does not
+  fit the base type (`"300"` for a `RangedU8`); it used to be `Int`.
+- `Decimal::parse` accepts zeros past `SCALE` (`"1.500"` is `1.50`); only a
+  nonzero digit there is `TooPrecise`.
+- `#[post]` on a function with a parameter named `result` is a compile
+  error; the postcondition could not tell the parameter from the return
+  value.
+
+### Fixed
+
+- Contract panic messages print conditions as written: `!(a && self.b)`,
+  `s.parse::<i64>()`, `xs[0..1]`, closures.
+- With `assertion-policy-ignore`, a parameter used only in a contract no
+  longer warns as unused.
+- Multiplying two distinct decimals points at `Decimal::mul` where the
+  compiler reports a missing `ClosedMul`.
+- Docs: Kani needs the feature forwarded from your crate
+  (`kani = ["adars/kani"]`, then `cargo kani --features kani`).
+
 ## [0.1.0] - 2026-12-10
 
 First release.
