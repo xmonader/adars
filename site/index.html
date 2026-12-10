@@ -87,7 +87,31 @@ pre code{background:none;padding:0;font:inherit;white-space:pre}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 td code{background:none;padding:0}
-.cta{background:var(--panel)}
+.cta{background:var(--sigbg);border-bottom:0;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
+.qs-head{max-width:640px;margin-bottom:28px}
+.qs-head p{font-size:18px;margin:0}
+.qs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:start}
+.steps{list-style:none;margin:0;padding:0;counter-reset:st;display:grid;gap:28px}
+.steps>li{counter-increment:st;position:relative;padding-left:48px}
+.steps>li::before{content:counter(st);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;background:var(--sig);color:var(--bg);font:700 18px/32px "Barlow Semi Condensed",sans-serif;text-align:center}
+.steps h3{font-size:22px;margin:0 0 10px}
+.steps .blk{background:var(--bg)}
+.aside{margin:10px 0 0;color:var(--mute);font-size:15px}
+.qs-side{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:20px 22px}
+.qs-side h3{font-size:22px;margin:0 0 10px}
+.qs-side h3+*{margin-bottom:24px}
+.feat{margin:0;display:grid;gap:0}
+.feat>div{padding:10px 0;border-bottom:1px solid var(--line)}
+.feat>div:first-child{border-top:1px solid var(--line)}
+.feat dt{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;font-weight:600}
+.feat dt span{font-size:13px;font-weight:600;color:var(--mute)}
+.feat dt span.on{color:var(--sig)}
+.feat dd{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.next{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.next a{color:var(--sig);font-weight:600}
+.next span{display:block;color:var(--mute);font-size:15px}
+@media(max-width:900px){.qs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.steps>li{padding-left:0;padding-top:42px}}
 footer{padding:28px 0 48px;color:var(--mute);font-size:15px}
 footer a{color:var(--ink)}
 footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;padding:0;margin:0}
@@ -345,20 +369,54 @@ fn deposit_meets_its_contract() {
 // cargo kani --features adars/kani -Z function-contracts</code></pre></div></figure>
 </section>
 <section id="map"><h2>Ada concept to adars</h2><p>If you do read Ada, this is where each idea went.</p><div class="scroll"><table><thead><tr><th>In Ada</th><th>In adars</th></tr></thead><tbody><tr><td><code>type Percent is range 0 .. 100;</code></td><td><code>type Percent = RangedU8&lt;0, 100&gt;;</code></td></tr><tr><td><code>type Hour is mod 24;</code></td><td><code>type Hour = ModU8&lt;24&gt;;</code></td></tr><tr><td><code>type Money is delta 0.01 digits 12;</code></td><td><code>type Money = Decimal&lt;12, 2&gt;;</code></td></tr><tr><td><code>type Meters is new ...;</code></td><td><code>distinct! { type Meters is new ..; }</code></td></tr><tr><td><code>array (Day) of Hours</code></td><td><code>DArray&lt;Day, Hours, 7&gt;</code></td></tr><tr><td><code>T'First, 'Succ, 'Pos, 'Range</code></td><td><code>the Discrete trait</code></td></tr><tr><td><code>with Dynamic_Predicate =&gt; ...</code></td><td><code>subtype! { ... where |v| ... }</code></td></tr><tr><td><code>with Pre, Post, X'Old</code></td><td><code>#[pre(..)], #[post(..)], old(..)</code></td></tr><tr><td><code>with Type_Invariant</code></td><td><code>#[invariant(..)] on an impl block</code></td></tr><tr><td><code>for R use record ... at 0 range ..</code></td><td><code>#[layout(u16)] with #[bits(lo..=hi)]</code></td></tr><tr><td><code>X'Valid</code></td><td><code>from_bits checks every field</code></td></tr><tr><td><code>protected, entry ... when ...</code></td><td><code>Protected&lt;T&gt;</code></td></tr><tr><td><code>task entries, accept, select</code></td><td><code>Hub, Entry, Select</code></td></tr><tr><td><code>delay until Next</code></td><td><code>Periodic, delay_until</code></td></tr></tbody></table></div></section>
-<section id="start" class="cta"><h2>Quick start</h2>
-<p>Add it from crates.io:</p>
-<figure class="blk ok"><figcaption><span>Cargo.toml</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>[dependencies]
-adars = "0.1"</code></pre></div></figure>
-<p style="margin-top:14px">Everything except tasking (<code>Protected</code>, <code>Hub</code>, <code>Select</code>, <code>Periodic</code>) works without <code>std</code>. Features: <code>std</code> and <code>derive</code> are on by default; <code>assertion-policy-ignore</code> compiles contracts out; <code>kani</code> emits Kani contracts.</p>
-<figure class="blk"><figcaption><span>First program</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class="rs">use adars::RangedU8;
+<section id="start" class="cta">
+<div class="qs-head"><h2>Quick start</h2><p>From an empty project to your first checked type in three steps.</p></div>
+<div class="qs">
+<ol class="steps">
+<li><h3>Add the crate</h3>
+<figure class="blk"><figcaption><span>Terminal</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>cargo add adars</code></pre></div></figure>
+<p class="aside">Or add <code>adars = "0.1"</code> under <code>[dependencies]</code> in <code>Cargo.toml</code>.</p></li>
+<li><h3>Give a number its range, and a function its promise</h3>
+<figure class="blk ok"><figcaption><span>src/main.rs</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class="rs">use adars::{pre, RangedU8};
 
 type Month = RangedU8&lt;1, 12&gt;;
 
+#[pre(days &gt;= 28, "no month is that short")]
+fn describe(month: Month, days: u8) -&gt; String {
+    format!("month {month} has {days} days")
+}
+
 fn main() {
-    let june = Month::lit::&lt;6&gt;();
-    println!("{june}");
-    println!("{:?}", Month::new(13));   // Err(RangeError { value: 13, min: 1, max: 12 })
-}</code></pre></div></figure>
+    let june = Month::lit::&lt;6&gt;(); // checked while compiling
+    println!("{}", describe(june, 30));
+
+    match Month::new(13) {        // checked at run time
+        Ok(m) =&gt; println!("{m}"),
+        Err(e) =&gt; println!("rejected: {e}"),
+    }
+
+    describe(june, 3);            // breaks the precondition
+}</code></pre></div></figure></li>
+<li><h3>Run it</h3>
+<figure class="blk err"><figcaption><span>cargo run</span></figcaption><div class="scroll"><pre><code>month 6 has 30 days
+rejected: value 13 not in range 1 ..= 12
+thread 'main' panicked at src/main.rs:5:1:
+precondition failed in `describe`: days &gt;= 28 (no month is that short)</code></pre></div></figure>
+<p class="aside">Change <code>lit::&lt;6&gt;</code> to <code>lit::&lt;13&gt;</code> and the program no longer compiles.</p></li>
+</ol>
+<aside class="qs-side">
+<h3>Cargo features</h3>
+<dl class="feat"><div><dt><code>std</code><span class="on">on by default</span></dt><dd>Tasking: <code>Protected</code>, <code>Hub</code>, <code>Select</code>, <code>Periodic</code>. Everything else is <code>no_std</code>.</dd></div><div><dt><code>derive</code><span class="on">on by default</span></dt><dd>The derives, <code>#[layout]</code>, <code>distinct!</code> and the contract attributes.</dd></div><div><dt><code>assertion-policy-ignore</code><span class="off">opt-in</span></dt><dd>Compiles every contract to nothing.</dd></div><div><dt><code>kani</code><span class="off">opt-in</span></dt><dd>Also emits contracts as Kani function contracts, for proofs.</dd></div></dl>
+<h3>Go further</h3>
+<ul class="next">
+<li><a href="guide/">The guide</a><span>every feature, chapter by chapter, with tested examples</span></li>
+<li><a href="guide/kani.html">Proving contracts</a><span>from run-time checks to proofs with Kani</span></li>
+<li><a href="https://github.com/xmonader/adars/blob/main/examples/elevator.rs">The elevator example</a><span>nearly every feature in one program</span></li>
+<li><a href="https://docs.rs/adars">API reference</a><span>on docs.rs</span></li>
+<li><a href="guide/alternatives.html">Alternatives</a><span>how adars compares with related crates</span></li>
+</ul>
+</aside>
+</div>
 </section>
 </main>
 <footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.0</li><li><a href="guide/">Guide</a></li><li><a href="api/adars/">API reference</a></li><li><a href="https://github.com/xmonader/adars">Source on GitHub</a></li></ul></div></footer>
