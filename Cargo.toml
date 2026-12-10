@@ -15,7 +15,7 @@ documentation = "https://docs.rs/adars"
 readme = "README.md"
 keywords = ["ada", "ranged", "contracts", "safety", "concurrency"]
 categories = ["rust-patterns", "no-std", "concurrency", "development-tools::testing"]
-include = ["src/**/*.rs", "tests/**/*.rs", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
+include = ["src/**/*.rs", "docs/guide/src/**/*.md", "tests/**/*.rs", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
 
 [package.metadata.docs.rs]
 features = ["std", "derive"]
@@ -31,7 +31,8 @@ derive = ["dep:adars_derive"]
 # Ada's `pragma Assertion_Policy (Ignore)`: contracts compile to nothing.
 assertion-policy-ignore = ["adars_derive?/assertion-policy-ignore"]
 # Emit contracts as Kani function contracts too, for
-# `cargo kani --features adars/kani -Z function-contracts`. Off by default, so
+# `cargo kani --features kani -Z function-contracts` (downstream crates forward
+# it: `kani = ["adars/kani"]`). Off by default, so
 # ordinary builds see no `cfg(kani)` attributes at all.
 kani = ["derive", "adars_derive/kani"]
 

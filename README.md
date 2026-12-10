@@ -347,8 +347,15 @@ fn deposit_meets_its_contract() {
 }
 ```
 
+Forward the feature from your crate, then run Kani with it:
+
+```toml
+[features]
+kani = ["adars/kani"]
+```
+
 ```text
-cargo kani --features adars/kani -Z function-contracts
+cargo kani --features kani -Z function-contracts
 ```
 
 Notes:

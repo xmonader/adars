@@ -9,6 +9,37 @@
 )]
 #![doc = include_str!("../README.md")]
 
+// Every Rust example in the guide (docs/guide) runs as a doctest, so the
+// guide cannot drift from the code.
+#[cfg(doctest)]
+mod guide {
+    macro_rules! chapters {
+        ($($name:ident => $file:literal),* $(,)?) => {$(
+            #[doc = include_str!(concat!("../docs/guide/src/", $file))]
+            mod $name {}
+        )*};
+    }
+    chapters! {
+        introduction => "introduction.md",
+        getting_started => "getting-started.md",
+        ranged => "ranged.md",
+        distinct => "distinct.md",
+        modular => "modular.md",
+        decimal => "decimal.md",
+        discrete => "discrete.md",
+        subtypes => "subtypes.md",
+        layout => "layout.md",
+        contracts => "contracts.md",
+        kani => "kani.md",
+        protected => "protected.md",
+        rendezvous => "rendezvous.md",
+        periodic => "periodic.md",
+        case_study => "case-study.md",
+        alternatives => "alternatives.md",
+        limitations => "limitations.md",
+    }
+}
+
 // Lets the crate's own code use its derive macros, which expand to
 // `::adars::...` paths.
 extern crate self as adars;

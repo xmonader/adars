@@ -9,7 +9,7 @@ adars = "0.1"
 
 A first program:
 
-```rust,noplayground
+```rust
 use adars::RangedU8;
 
 type Month = RangedU8<1, 12>;
@@ -28,7 +28,7 @@ fn main() {
 | `std` | yes | Tasking: `Protected`, `Hub`, `Entry`, `Select`, `Periodic`. Everything else is `no_std`. |
 | `derive` | yes | `#[derive(Discrete)]`, `#[derive(BitField)]`, `#[layout]`, `distinct!`, and the contract attributes. |
 | `assertion-policy-ignore` | no | Compiles every contract to nothing, like Ada's `pragma Assertion_Policy (Ignore)`. Cargo unifies features: one crate enabling it turns contracts off for the whole build. |
-| `kani` | no | Also emits contracts as Kani function contracts. See [Contracts and proofs](features/contracts.md#proving-contracts-with-kani). |
+| `kani` | no | Also emits contracts as Kani function contracts. See [Proving contracts with Kani](kani.md). |
 
 For a `no_std` build:
 
