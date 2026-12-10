@@ -9,6 +9,7 @@
 
 use proc_macro::{Delimiter, Group, Ident, Literal, Spacing, Span, TokenStream, TokenTree};
 
+use crate::pretty::pretty;
 use crate::quote::{q, stream};
 
 /// With the `assertion-policy-ignore` feature (Ada's
@@ -97,27 +98,6 @@ impl Angles {
 
 fn str_lit(s: &str) -> TokenStream {
     stream([TokenTree::Literal(Literal::string(s))])
-}
-
-/// Contract source text for panic messages, with the token printer's extra
-/// spaces trimmed.
-fn pretty(ts: &TokenStream) -> String {
-    let mut s = ts.to_string();
-    for (from, to) in [
-        (" . ", "."),
-        (" (", "("),
-        ("( ", "("),
-        (" )", ")"),
-        (" [", "["),
-        (" ,", ","),
-        ("& self", "&self"),
-        ("& mut ", "&mut "),
-        (" :: ", "::"),
-        ("! ", "!"),
-    ] {
-        s = s.replace(from, to);
-    }
-    s
 }
 
 /// Whether a literal token is a string literal usable as a message:

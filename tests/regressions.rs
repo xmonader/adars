@@ -517,3 +517,44 @@ fn select_after_hub_drop_is_tasking_error() {
         "the server hung or returned"
     );
 }
+
+// ------------------------------------------------------------- 0.1.1
+
+struct Pretty {
+    open: bool,
+    moving: bool,
+    v: Vec<u8>,
+}
+
+impl Pretty {
+    #[pre(!(self.open && self.moving))]
+    fn unary_not(&self) {}
+
+    #[pre(s.parse::<i64>().is_ok() == (s.len() > 1))]
+    fn turbofish(&self, s: &str) {
+        let _ = s;
+    }
+
+    #[pre(self.v.iter().all(|b| *b < 10) && self.v[0..1] == [1] && -x <= 0)]
+    fn closures_ranges_negation(&self, x: i32) {
+        let _ = x;
+    }
+}
+
+/// Contract text in panic messages reads as the source was written.
+#[test]
+fn contract_messages_print_like_source() {
+    let p = Pretty {
+        open: true,
+        moving: true,
+        v: vec![1, 20],
+    };
+    assert!(panic_message(|| p.unary_not()).ends_with("`unary_not`: !(self.open && self.moving)"));
+    assert!(
+        panic_message(|| p.turbofish("xy")).ends_with("s.parse::<i64>().is_ok() == (s.len() > 1)")
+    );
+    assert!(
+        panic_message(|| p.closures_ranges_negation(1))
+            .ends_with("self.v.iter().all(|b| *b < 10) && self.v[0..1] == [1] && -x <= 0")
+    );
+}

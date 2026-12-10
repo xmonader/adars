@@ -6,6 +6,7 @@ use proc_macro::{Delimiter, TokenStream, TokenTree};
 
 mod contracts;
 mod layout;
+mod pretty;
 mod quote;
 
 /// Precondition: Ada's `with Pre => Cond`. Checked when the function is
