@@ -1,10 +1,10 @@
 # Getting started
 
-Add the crate from GitHub:
+Add the crate from crates.io:
 
 ```toml
 [dependencies]
-adars = { git = "https://github.com/xmonader/adars" }
+adars = "0.1"
 ```
 
 A first program:
@@ -33,7 +33,7 @@ fn main() {
 For a `no_std` build:
 
 ```toml
-adars = { git = "https://github.com/xmonader/adars", default-features = false, features = ["derive"] }
+adars = { version = "0.1", default-features = false, features = ["derive"] }
 ```
 
 ## A tour in one program

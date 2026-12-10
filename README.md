@@ -8,7 +8,12 @@ objects and rendezvous.** No dependencies, `#![forbid(unsafe_code)]`, and
 
 **[Website](https://xmonader.github.io/adars/)** ·
 **[Guide](https://xmonader.github.io/adars/guide/)** ·
-**[API reference](https://xmonader.github.io/adars/api/adars/)**
+**[API reference](https://docs.rs/adars)**
+
+```toml
+[dependencies]
+adars = "0.1"
+```
 
 | Ada                                   | adars                                  |
 |---------------------------------------|----------------------------------------|
