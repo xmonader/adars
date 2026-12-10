@@ -107,39 +107,30 @@ pub fn derive_discrete(input: TokenStream) -> TokenStream {
 ///
 /// Each variant is stored as its discriminant, so `enum Cmd { Read = 0x1,
 /// Write = 0x4 }` gives the codes 1 and 4, and decoding any other code fails
-/// the validity check. The field width is what the largest code needs. The
-/// enum must be `Copy`.
+/// the validity check. The field width is what the codes need: unsigned when
+/// none is negative, otherwise two's complement. The enum must be `Copy`.
 #[proc_macro_derive(BitField)]
 pub fn derive_bitfield(input: TokenStream) -> TokenStream {
     finish(parse_enum(input, "BitField", true).map(|(name, variants)| {
         let codes: Vec<String> = variants
             .iter()
-            .map(|v| format!("{name}::{v} as u64"))
+            .map(|v| format!("{name}::{v} as i128"))
             .collect();
         let arms: String = variants
             .iter()
             .map(|v| {
                 format!(
-                    "r if r == {name}::{v} as u64 => ::core::option::Option::Some({name}::{v}),"
+                    "r if r == ::adars::layout::enum_raw({name}::{v} as i128, Self::BITS) => ::core::option::Option::Some({name}::{v}),"
                 )
             })
             .collect();
         format!(
             "#[automatically_derived]
             impl ::adars::BitField for {name} {{
-                const BITS: u32 = {{
-                    let codes: &[u64] = &[{codes}];
-                    let mut max = 0u64;
-                    let mut i = 0;
-                    while i < codes.len() {{
-                        if codes[i] > max {{ max = codes[i]; }}
-                        i += 1;
-                    }}
-                    ::adars::layout::bits_for(max)
-                }};
+                const BITS: u32 = ::adars::layout::enum_bits(&[{codes}]);
                 #[inline]
                 fn to_raw(self) -> u64 {{
-                    self as u64
+                    ::adars::layout::enum_raw(self as i128, Self::BITS)
                 }}
                 #[inline]
                 fn from_raw(raw: u64) -> ::core::option::Option<Self> {{

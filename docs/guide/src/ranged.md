@@ -530,8 +530,7 @@ when `COUNT` is used.
 
 ## Ranged types are bit fields
 
-All the signed and unsigned ranged types except `RangedIsize` and
-`RangedUsize` implement `BitField`, which is what `#[layout]` uses to pack
+Every ranged type implements `BitField`, which is what `#[layout]` uses to pack
 fields into a register or a wire format. The field takes as few bits as the
 range needs, and decoding a bit pattern outside the range fails instead of
 producing an invalid value:
@@ -795,9 +794,6 @@ underlying `ParseIntError` or `RangeError`.
   Summing ranged values gives the base type (`let total: u8 = xs.iter().sum()`),
   like any ranged arithmetic; fold with `checked_add` to stay in range.
 - **No cross-base conversion method.** Go through `get()`.
-- **`RangedIsize` and `RangedUsize` are not `BitField`.** Their width is
-  platform dependent, so they cannot describe a fixed layout. They are
-  `Discrete`.
 - **No niche for `Option`.** An `Option` of a ranged type is larger than the
   ranged type.
 - **The type system does not track the range through arithmetic.** There is

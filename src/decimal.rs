@@ -163,12 +163,13 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     }
 
     /// Parse exactly, Ada literal style: an optional sign, digits with
-    /// optional `_` separators, and an optional point. More fractional
-    /// digits than `SCALE` is an error, never rounded.
+    /// optional `_` separators, and an optional point. A value that needs
+    /// more fractional digits than `SCALE` is an error, never rounded;
+    /// trailing zeros past `SCALE` are fine (`"1.500"` is `1.50`).
     ///
     /// # Errors
     ///
-    /// `TooPrecise` for more fractional digits than `SCALE`, `Overflow` for more than `DIGITS` digits, and `Syntax` for text that is not a decimal literal.
+    /// `TooPrecise` for a nonzero fractional digit past `SCALE`, `Overflow` for more than `DIGITS` digits, and `Syntax` for text that is not a decimal literal.
     pub const fn parse(s: &str) -> Result<Self, DecimalError> {
         let b = s.as_bytes();
         let mut i = 0;
@@ -186,10 +187,18 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
             match c {
                 b'0'..=b'9' => {
                     if let Some(f) = frac {
-                        if f == SCALE {
-                            return Err(DecimalError::TooPrecise);
-                        }
                         frac = Some(f + 1);
+                        // Digits past `SCALE` must be zeros: `1.500` is
+                        // exactly `1.50`; `1.505` is not representable.
+                        if f >= SCALE {
+                            if c != b'0' {
+                                return Err(DecimalError::TooPrecise);
+                            }
+                            digits += 1;
+                            prev_digit = true;
+                            i += 1;
+                            continue;
+                        }
                     }
                     raw = raw * 10 + (c - b'0') as i128;
                     if raw >= Self::LIMIT {
@@ -214,6 +223,7 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
             return Err(DecimalError::Syntax);
         }
         let have = match frac {
+            Some(f) if f > SCALE => SCALE,
             Some(f) => f,
             None => 0,
         };

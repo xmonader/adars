@@ -339,8 +339,9 @@ assert_eq!(Plain::from_raw(3), None);
 
 The enum must be `Copy`, non-generic and fieldless. The width is what the
 largest discriminant needs, so `Sleep = 4` makes it 3 bits and the field
-must be at least that wide. Discriminants are read as `u64`, so use
-non-negative codes.
+must be at least that wide. Negative codes are stored in two's complement,
+in as few bits as the codes need: `Down = -2, Level = 0, Up = 1` is a 2-bit
+field, with `Down` as `0b10`.
 
 ### Your own `BitField`
 
@@ -457,7 +458,8 @@ layout.
   the field's width. This is a constant assertion that fails the build.
 - **The storage word must be `u8`, `u16`, `u32` or `u64`.**
 - **A field type must be `BitField`.** `usize`, `char` and `String`, for
-  example, are not.
+  example, are not; a `RangedUsize` is, because its width comes from its
+  range rather than the platform.
 
 Real messages:
 
@@ -688,8 +690,6 @@ assert!(Command::from_bits(0b11_0_00_001).is_err());  // bank 3 is not valid
   a fixed-width integer, a ranged type, or write your own impl.
 - **Full widths for plain integers.** A `u8` field needs at least 8 bits.
   Narrow numeric fields use `RangedU8`, `ModU8` or a signed ranged type.
-- **Enum codes are `u64` casts.** A negative discriminant becomes a huge
-  code and a wide field. Use non-negative codes.
 - **Round trip drops reserved bits.** `from_bits` followed by `to_bits`
   is the identity only if the bits outside the fields were zero.
 - **Decode stops at the first bad field.** You see one `LayoutError`, not

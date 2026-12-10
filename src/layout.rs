@@ -72,7 +72,10 @@
 use core::fmt;
 
 use crate::{ModU8, ModU16, ModU32, ModU64};
-use crate::{RangedI8, RangedI16, RangedI32, RangedI64, RangedU8, RangedU16, RangedU32, RangedU64};
+use crate::{
+    RangedI8, RangedI16, RangedI32, RangedI64, RangedIsize, RangedU8, RangedU16, RangedU32,
+    RangedU64, RangedUsize,
+};
 
 /// A type that can live in a bit field of a [`#[layout]`](macro@crate::layout)
 /// struct.
@@ -117,6 +120,37 @@ const fn mask(bits: u32) -> u64 {
     } else {
         (1u64 << bits) - 1
     }
+}
+
+/// Field width for an enum's codes (used by `#[derive(BitField)]`):
+/// unsigned when no code is negative, otherwise two's complement.
+#[doc(hidden)]
+#[must_use]
+pub const fn enum_bits(codes: &[i128]) -> u32 {
+    let (mut min, mut max) = (0i128, 0i128);
+    let mut i = 0;
+    while i < codes.len() {
+        if codes[i] < min {
+            min = codes[i];
+        }
+        if codes[i] > max {
+            max = codes[i];
+        }
+        i += 1;
+    }
+    if min >= 0 {
+        bits_for(max as u64)
+    } else {
+        bits_for_range(min as i64, max as i64)
+    }
+}
+
+/// An enum code as a raw field value of `bits` bits (used by
+/// `#[derive(BitField)]`): negative codes in two's complement.
+#[doc(hidden)]
+#[must_use]
+pub const fn enum_raw(code: i128, bits: u32) -> u64 {
+    (code as u64) & mask(bits)
 }
 
 /// Sign-extend the low `bits` bits of `raw`.
@@ -213,7 +247,10 @@ macro_rules! bitfield_ranged_unsigned {
         }
     )*};
 }
-bitfield_ranged_unsigned!(RangedU8 u8, RangedU16 u16, RangedU32 u32, RangedU64 u64);
+// `usize` is at most 64 bits on every Rust target, and the field width
+// comes from `MAX`, so the layout is the same on every platform that can
+// hold the range.
+bitfield_ranged_unsigned!(RangedU8 u8, RangedU16 u16, RangedU32 u32, RangedU64 u64, RangedUsize usize);
 
 macro_rules! bitfield_ranged_signed {
     ($($name:ident $t:ty),*) => {$(
@@ -234,7 +271,7 @@ macro_rules! bitfield_ranged_signed {
         }
     )*};
 }
-bitfield_ranged_signed!(RangedI8 i8, RangedI16 i16, RangedI32 i32, RangedI64 i64);
+bitfield_ranged_signed!(RangedI8 i8, RangedI16 i16, RangedI32 i32, RangedI64 i64, RangedIsize isize);
 
 macro_rules! bitfield_modular {
     ($($name:ident $t:ty, $m:ty);*) => {$(

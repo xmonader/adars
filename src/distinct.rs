@@ -184,6 +184,12 @@ pub trait ClosedAdd: Sized {
 ///
 /// Decimal types do not implement it. As in Ada, a product of two
 /// decimals needs an explicit result type (`Decimal::mul`).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no multiplication that stays in the type",
+    label = "a distinct type over `{Self}` cannot be multiplied by itself",
+    note = "a product of two decimals needs an explicit result scale: multiply the bases with `Decimal::mul` and wrap the result",
+    note = "scaling by a plain integer works: `x * 3`"
+)]
 pub trait ClosedMul: Sized {
     /// `self * rhs`, as a value of the same type.
     #[must_use]

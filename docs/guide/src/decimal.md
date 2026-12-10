@@ -176,8 +176,16 @@ for bad in ["", "-", ".5", "5.", "1e3", "abc", "1.2.3", "1__0"] {
 
 Fewer fractional digits than `SCALE` are fine: the missing ones are zeros,
 so `"7"` and `"7.5"` parse as `7.00` and `7.50` in a `Decimal<12, 2>`.
-Extra digits are an error even when they are zeros, so `"1.500"` is
-`TooPrecise` for a scale of 2.
+Extra zeros are fine too, because they do not change the value: `"1.500"`
+is exactly `1.50`. Only a nonzero digit past `SCALE` is `TooPrecise`.
+
+```rust
+use adars::{Decimal, DecimalError};
+type Money = Decimal<12, 2>;
+
+assert_eq!(Money::parse("1.500").unwrap().to_string(), "1.50");
+assert_eq!(Money::parse("1.501"), Err(DecimalError::TooPrecise));
+```
 
 ### From integers and raw units
 

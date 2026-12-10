@@ -624,3 +624,63 @@ fn modular_sum_and_product_wrap() {
     assert_eq!(std::iter::empty::<H>().product::<H>(), 1u8);
     assert_eq!(std::iter::empty::<ModU8<1>>().product::<ModU8<1>>(), 0u8);
 }
+
+#[test]
+fn pointer_sized_ranged_types_are_bit_fields() {
+    use adars::{BitField, RangedIsize, RangedUsize};
+    type Idx = RangedUsize<0, 1000>;
+    type Off = RangedIsize<-8, 7>;
+    assert_eq!((Idx::BITS, Off::BITS), (10, 4));
+    let i = Idx::new(999).unwrap();
+    assert_eq!(Idx::from_raw(i.to_raw()), Some(i));
+    let o = Off::new(-8).unwrap();
+    assert_eq!(o.to_raw(), 0b1000);
+    assert_eq!(Off::from_raw(0b1000), Some(o));
+    assert_eq!(Idx::from_raw(1001), None);
+}
+
+#[test]
+fn decimal_parse_accepts_trailing_zeros_past_scale() {
+    use adars::{Decimal, DecimalError};
+    type Money = Decimal<12, 2>;
+    assert_eq!(Money::parse("1.500").unwrap(), Money::lit("1.50"));
+    assert_eq!(Money::parse("-2.5_000").unwrap(), Money::lit("-2.50"));
+    assert_eq!(Money::parse("1.501"), Err(DecimalError::TooPrecise));
+    assert_eq!(Money::parse("1.5000001"), Err(DecimalError::TooPrecise));
+    assert_eq!(
+        Decimal::<4, 0>::parse("12.0").unwrap(),
+        Decimal::<4, 0>::lit("12")
+    );
+    assert_eq!(Money::parse("1.50_"), Err(DecimalError::Syntax));
+}
+
+#[test]
+fn bitfield_enum_with_negative_codes_is_narrow() {
+    use adars::BitField;
+    #[derive(Clone, Copy, Debug, PartialEq, BitField)]
+    #[repr(i8)]
+    enum Trim {
+        Down = -2,
+        Level = 0,
+        Up = 1,
+    }
+    assert_eq!(Trim::BITS, 2);
+    assert_eq!(Trim::Down.to_raw(), 0b10);
+    assert_eq!(Trim::from_raw(0b10), Some(Trim::Down));
+    assert_eq!(Trim::from_raw(0b01), Some(Trim::Up));
+    assert_eq!(Trim::from_raw(0b11), None);
+    assert_eq!(Trim::from_raw(u64::MAX), None);
+}
+
+/// A parameter used only in a contract does not warn when contracts are
+/// compiled out (checked by the `assertion-policy-ignore` CI job, which
+/// denies warnings).
+#[adars::pre(limit > 0)]
+fn contract_only_param(x: u32, limit: u32) -> u32 {
+    x
+}
+
+#[test]
+fn contract_only_param_compiles() {
+    assert_eq!(contract_only_param(3, 1), 3);
+}

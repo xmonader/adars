@@ -356,6 +356,60 @@ fn rename_result(ts: TokenStream) -> TokenStream {
     stream(out)
 }
 
+/// The simple identifiers a parameter list binds: `x` in `x: u8` and
+/// `mut x: u8`. `self` and destructuring patterns are skipped.
+fn param_idents(params: &Group) -> Vec<Ident> {
+    let mut out = Vec::new();
+    let mut angles = Angles {
+        depth: 0,
+        prev_dash: false,
+    };
+    let mut seg: Tokens = Vec::new();
+    let mut flush = |seg: &mut Tokens| {
+        // Skip parameter attributes: `#[allow(unused)] x: u8`.
+        let mut at = 0;
+        while at + 1 < seg.len()
+            && is_punct(&seg[at], '#')
+            && matches!(&seg[at + 1], TokenTree::Group(g) if g.delimiter() == Delimiter::Bracket)
+        {
+            at += 2;
+        }
+        let mut pat = seg[at..].iter();
+        let mut first = pat.next();
+        if matches!(first, Some(TokenTree::Ident(i)) if i.to_string() == "mut") {
+            first = pat.next();
+        }
+        if let (Some(TokenTree::Ident(id)), Some(TokenTree::Punct(colon))) = (first, pat.next()) {
+            if colon.as_char() == ':'
+                && colon.spacing() == Spacing::Alone
+                && id.to_string() != "self"
+            {
+                out.push(id.clone());
+            }
+        }
+        seg.clear();
+    };
+    for tt in params.stream() {
+        angles.step(&tt);
+        if angles.depth == 0 && is_punct(&tt, ',') {
+            flush(&mut seg);
+        } else {
+            seg.push(tt);
+        }
+    }
+    flush(&mut seg);
+    out
+}
+
+/// Whether `name` occurs as an identifier anywhere in `ts`.
+fn mentions(ts: &TokenStream, name: &str) -> bool {
+    ts.clone().into_iter().any(|tt| match tt {
+        TokenTree::Ident(i) => i.to_string() == name,
+        TokenTree::Group(g) => mentions(&g.stream(), name),
+        _ => false,
+    })
+}
+
 /// Split a body into its leading inner attributes (`#![...]`) and the rest.
 fn split_inner_attrs(body: &Group) -> (TokenStream, TokenStream) {
     let tokens: Tokens = body.stream().into_iter().collect();
@@ -531,9 +585,36 @@ pub fn expand_fn(kind: Kind, args: TokenStream, item: TokenStream) -> Result<Tok
         return Ok(item);
     }
     let (f, siblings) = split_fn(item, true)?;
+    let has_post = kind == Kind::Post || siblings.iter().any(|(k, _)| *k == Kind::Post);
+    if has_post
+        && param_idents(&f.params)
+            .iter()
+            .any(|i| i.to_string() == "result")
+    {
+        return Err(format!(
+            "`{}` has a parameter named `result`, which a postcondition cannot tell apart from the \
+             return value; rename the parameter",
+            f.name
+        ));
+    }
     if IGNORE {
+        // The conditions are not compiled, so a parameter used only in a
+        // contract would warn as unused. Mark exactly those as used.
+        let conds: Vec<&TokenStream> = std::iter::once(&args)
+            .chain(siblings.iter().map(|(_, a)| a))
+            .collect();
+        let (inner_attrs, rest) = split_inner_attrs(&f.body);
+        let mut body: Tokens = inner_attrs.into_iter().collect();
+        for id in param_idents(&f.params) {
+            if conds.iter().any(|c| mentions(c, &id.to_string())) {
+                body.extend(q("let _ = &__S0;", &[stream([TokenTree::Ident(id)])]));
+            }
+        }
+        body.extend(rest);
+        let mut g = Group::new(Delimiter::Brace, stream(body));
+        g.set_span(f.body.span());
         let mut out = f.head;
-        out.push(TokenTree::Group(f.body));
+        out.push(TokenTree::Group(g));
         return Ok(stream(out));
     }
     let (mut pres, mut posts) = (Vec::new(), Vec::new());
