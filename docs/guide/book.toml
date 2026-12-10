@@ -1,0 +1,15 @@
+[book]
+title = "The adars guide"
+authors = ["xmonader"]
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://github.com/xmonader/adars"
+edit-url-template = "https://github.com/xmonader/adars/edit/main/docs/guide/{path}"
+site-url = "/adars/guide/"
+default-theme = "light"
+preferred-dark-theme = "navy"
+
+[output.html.playground]
+runnable = false

@@ -89,20 +89,21 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);verti
 td code{background:none;padding:0}
 .cta{background:var(--panel)}
 footer{padding:28px 0 48px;color:var(--mute);font-size:15px}
+footer a{color:var(--ink)}
 footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;padding:0;margin:0}
 @media(max-width:600px){body{font-size:16px}.btn.alt{margin:8px 0 0}nav a{font-size:14.5px}nav .wrap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav a,nav b{flex:none;white-space:nowrap}}
 </style>
 </head>
 <body>
 <nav><div class="wrap"><b>adars</b>
-<a href="#ranged">Ranges</a><a href="#distinct">Distinct</a><a href="#contracts">Contracts</a><a href="#decimal">Decimal</a><a href="#modular">Modular</a><a href="#discrete">Arrays</a><a href="#subtype">Subtypes</a><a href="#layout">Bit layout</a><a href="#tasking">Tasking</a><a href="#ladder">Proof</a><a href="#map">Ada table</a><a href="#start">Quick start</a></div></nav>
+<a href="#ranged">Ranges</a><a href="#distinct">Distinct</a><a href="#contracts">Contracts</a><a href="#decimal">Decimal</a><a href="#modular">Modular</a><a href="#discrete">Arrays</a><a href="#subtype">Subtypes</a><a href="#layout">Bit layout</a><a href="#tasking">Tasking</a><a href="#ladder">Proof</a><a href="#map">Ada table</a><a href="#start">Quick start</a><a href="guide/">Guide</a><a href="api/adars/">API</a><a href="https://github.com/xmonader/adars">GitHub</a></div></nav>
 
 <header class="hero"><div class="wrap">
 <div>
 <h1>adars</h1>
 <p class="lede">Ada's best ideas as a Rust library. Ada is the language used for avionics, rail and space software, and these ideas are why: a number can be told to stay between 1 and 12, a function can state what it promises, and the checker refuses the rest.</p>
 <ul class="facts"><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>no_std core</li><li>MSRV 1.86</li></ul>
-<a class="btn" href="#start">Quick start</a><a class="btn alt" href="#ranged">See the bugs it catches</a>
+<a class="btn" href="#start">Quick start</a><a class="btn alt" href="#ranged">See the bugs it catches</a><a class="btn alt" href="guide/">Read the guide</a>
 </div>
 <svg class="dial" viewBox="-10 0 380 220" role="img" aria-label="A dial with a green band from 1 to 12. The needle rests against a stop just past 12. A dashed needle at 13 is marked rejected.">
 <g class="ticks"><line x1="66.0" y1="184.2" x2="49.1" y2="190.4"/><line x1="64.6" y1="160.5" x2="42.7" y2="162.8"/><line x1="60.9" y1="136.9" x2="43.0" y2="134.6"/><line x1="66.8" y1="113.8" x2="50.0" y2="107.2"/><line x1="78.1" y1="92.6" x2="63.3" y2="82.3"/><line x1="94.1" y1="74.8" x2="82.2" y2="61.3"/><line x1="113.8" y1="61.3" x2="105.5" y2="45.3"/><line x1="136.2" y1="52.9" x2="132.0" y2="35.4"/><line x1="160.0" y1="50.0" x2="160.0" y2="32.0"/><line x1="183.8" y1="52.9" x2="188.0" y2="35.4"/><line x1="206.2" y1="61.3" x2="214.5" y2="45.3"/><line x1="225.9" y1="74.8" x2="237.8" y2="61.3"/><line x1="238.6" y1="94.9" x2="256.7" y2="82.3"/><line x1="253.2" y1="113.8" x2="270.0" y2="107.2"/><line x1="259.1" y1="136.9" x2="277.0" y2="134.6"/><line x1="259.4" y1="160.9" x2="277.3" y2="162.8"/><line x1="254.0" y1="184.2" x2="270.9" y2="190.4"/></g>
@@ -345,12 +346,9 @@ fn deposit_meets_its_contract() {
 </section>
 <section id="map"><h2>Ada concept to adars</h2><p>If you do read Ada, this is where each idea went.</p><div class="scroll"><table><thead><tr><th>In Ada</th><th>In adars</th></tr></thead><tbody><tr><td><code>type Percent is range 0 .. 100;</code></td><td><code>type Percent = RangedU8&lt;0, 100&gt;;</code></td></tr><tr><td><code>type Hour is mod 24;</code></td><td><code>type Hour = ModU8&lt;24&gt;;</code></td></tr><tr><td><code>type Money is delta 0.01 digits 12;</code></td><td><code>type Money = Decimal&lt;12, 2&gt;;</code></td></tr><tr><td><code>type Meters is new ...;</code></td><td><code>distinct! { type Meters is new ..; }</code></td></tr><tr><td><code>array (Day) of Hours</code></td><td><code>DArray&lt;Day, Hours, 7&gt;</code></td></tr><tr><td><code>T'First, 'Succ, 'Pos, 'Range</code></td><td><code>the Discrete trait</code></td></tr><tr><td><code>with Dynamic_Predicate =&gt; ...</code></td><td><code>subtype! { ... where |v| ... }</code></td></tr><tr><td><code>with Pre, Post, X'Old</code></td><td><code>#[pre(..)], #[post(..)], old(..)</code></td></tr><tr><td><code>with Type_Invariant</code></td><td><code>#[invariant(..)] on an impl block</code></td></tr><tr><td><code>for R use record ... at 0 range ..</code></td><td><code>#[layout(u16)] with #[bits(lo..=hi)]</code></td></tr><tr><td><code>X'Valid</code></td><td><code>from_bits checks every field</code></td></tr><tr><td><code>protected, entry ... when ...</code></td><td><code>Protected&lt;T&gt;</code></td></tr><tr><td><code>task entries, accept, select</code></td><td><code>Hub, Entry, Select</code></td></tr><tr><td><code>delay until Next</code></td><td><code>Periodic, delay_until</code></td></tr></tbody></table></div></section>
 <section id="start" class="cta"><h2>Quick start</h2>
-<p>adars 0.1.0 is not published yet. Use it from a local checkout:</p>
+<p>adars 0.1.0 is not on crates.io yet. Add it from GitHub:</p>
 <figure class="blk ok"><figcaption><span>Cargo.toml</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>[dependencies]
-adars = { path = "../adars" }
-
-# once published:
-# adars = "0.1"</code></pre></div></figure>
+adars = { git = "https://github.com/xmonader/adars" }</code></pre></div></figure>
 <p style="margin-top:14px">Everything except tasking (<code>Protected</code>, <code>Hub</code>, <code>Select</code>, <code>Periodic</code>) works without <code>std</code>. Features: <code>std</code> and <code>derive</code> are on by default; <code>assertion-policy-ignore</code> compiles contracts out; <code>kani</code> emits Kani contracts.</p>
 <figure class="blk"><figcaption><span>First program</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class="rs">use adars::RangedU8;
 
@@ -359,11 +357,11 @@ type Month = RangedU8&lt;1, 12&gt;;
 fn main() {
     let june = Month::lit::&lt;6&gt;();
     println!("{june}");
-    println!("{:?}", Month::new(13));   // Err: value 13 not in range 1 ..= 12
+    println!("{:?}", Month::new(13));   // Err(RangeError { value: 13, min: 1, max: 12 })
 }</code></pre></div></figure>
 </section>
 </main>
-<footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.0, unreleased</li></ul></div></footer>
+<footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.0</li><li><a href="guide/">Guide</a></li><li><a href="api/adars/">API reference</a></li><li><a href="https://github.com/xmonader/adars">Source on GitHub</a></li></ul></div></footer>
 
 <script>{
 const KW=/^(?:use|let|mut|fn|pub|struct|enum|impl|type|const|for|in|move|where|as|if|else|match|while|return|self|Self|true|false|unsafe|loop)$/;

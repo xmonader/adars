@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.86"
 license = "MIT OR Apache-2.0"
 description = "Procedural macros for the adars crate: contracts, Discrete and BitField derives, #[layout] and distinct!."
+repository = "https://github.com/xmonader/adars"
 readme = "README.md"
 keywords = ["ada", "contracts", "derive"]
 categories = ["rust-patterns", "development-tools::procedural-macro-helpers"]
