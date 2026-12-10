@@ -335,42 +335,52 @@ macro_rules! ranged_type {
 
 ranged_type!(
     /// An `i8` in `MIN ..= MAX`.
-    RangedI8, i8
+    RangedI8,
+    i8
 );
 ranged_type!(
     /// An `i16` in `MIN ..= MAX`.
-    RangedI16, i16
+    RangedI16,
+    i16
 );
 ranged_type!(
     /// An `i32` in `MIN ..= MAX`: Ada's `type T is range MIN .. MAX`.
-    RangedI32, i32
+    RangedI32,
+    i32
 );
 ranged_type!(
     /// An `i64` in `MIN ..= MAX`.
-    RangedI64, i64
+    RangedI64,
+    i64
 );
 ranged_type!(
     /// An `isize` in `MIN ..= MAX`.
-    RangedIsize, isize
+    RangedIsize,
+    isize
 );
 ranged_type!(
     /// A `u8` in `MIN ..= MAX`.
-    RangedU8, u8
+    RangedU8,
+    u8
 );
 ranged_type!(
     /// A `u16` in `MIN ..= MAX`.
-    RangedU16, u16
+    RangedU16,
+    u16
 );
 ranged_type!(
     /// A `u32` in `MIN ..= MAX`.
-    RangedU32, u32
+    RangedU32,
+    u32
 );
 ranged_type!(
     /// A `u64` in `MIN ..= MAX`.
-    RangedU64, u64
+    RangedU64,
+    u64
 );
 ranged_type!(
     /// A `usize` in `MIN ..= MAX`: the natural type for an index
     /// (Ada's `Positive range 1 .. N`).
-    RangedUsize, usize
+    RangedUsize,
+    usize
 );

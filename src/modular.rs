@@ -316,17 +316,25 @@ macro_rules! modular_type {
 
 modular_type!(
     /// A `u8` modulo `M` (`M <= 256`): Ada's `type T is mod M`.
-    ModU8, u8, u16
+    ModU8,
+    u8,
+    u16
 );
 modular_type!(
     /// A `u16` modulo `M` (`M <= 65536`).
-    ModU16, u16, u32
+    ModU16,
+    u16,
+    u32
 );
 modular_type!(
     /// A `u32` modulo `M` (`M <= 2^32`).
-    ModU32, u32, u64
+    ModU32,
+    u32,
+    u64
 );
 modular_type!(
     /// A `u64` modulo `M` (`M <= 2^64`).
-    ModU64, u64, u128
+    ModU64,
+    u64,
+    u128
 );
