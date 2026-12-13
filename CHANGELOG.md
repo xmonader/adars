@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-13
 
 ### Added
 
@@ -27,8 +27,14 @@ uses [Semantic Versioning](https://semver.org/).
   body finishes, awaits included; `return` and `?` keep working. It used to
   be a compile error.
 
+### Fixed
+
+- The website's decimal example caption showed `parse::()`: `<Money>` was
+  not escaped.
+
 ### Documentation
 
+- The website has a serde section and shows `WideDecimal`.
 - The guide and README say plainly that the tasking types block the thread
   and belong on OS threads, not inside async tasks.
 

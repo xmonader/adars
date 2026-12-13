@@ -4,7 +4,7 @@ resolver = "3"
 
 [package]
 name = "adars"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.86"
 license = "MIT OR Apache-2.0"
@@ -45,7 +45,7 @@ serde = ["dep:serde"]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [dependencies]
-adars_derive = { path = "adars_derive", version = "0.1.1", optional = true }
+adars_derive = { path = "adars_derive", version = "0.1.2", optional = true }
 serde = { version = "1.0.200", optional = true, default-features = false }
 
 [dev-dependencies]
