@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `serde` feature (off by default): `Serialize` and `Deserialize` for the
+  ranged, modular, decimal and distinct types and `DArray`. Values are
+  checked while deserializing, so out-of-range data is an error, never
+  clamped, wrapped or rounded. Decimals are exact strings in human-readable
+  formats (and also read integers and JSON numbers), raw scaled integers in
+  binary ones. Works without `std`. Subtypes use serde's
+  `try_from`/`into`; see the new guide chapter.
 - `WideDecimal<DIGITS, SCALE>`: `Decimal` with up to 38 digits in an
   `i128`, for amounts in tiny units (18 or 24 decimals). Products and
   quotients are computed in 256 bits. Converts from `Decimal` with `From`

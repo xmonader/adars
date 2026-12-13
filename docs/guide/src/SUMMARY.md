@@ -12,6 +12,7 @@
 - [Discrete types and enum-indexed arrays](discrete.md)
 - [Subtypes with predicates](subtypes.md)
 - [Representation clauses](layout.md)
+- [Serde: checked at the boundary](serde.md)
 
 # Functions that say what they promise
 

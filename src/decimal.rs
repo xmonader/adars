@@ -592,9 +592,9 @@ impl<const D: u32, const S: u32> fmt::Display for Decimal<D, S> {
     }
 }
 
-struct Writer<'a> {
-    buf: &'a mut [u8],
-    len: usize,
+pub(crate) struct Writer<'a> {
+    pub(crate) buf: &'a mut [u8],
+    pub(crate) len: usize,
 }
 
 impl fmt::Write for Writer<'_> {

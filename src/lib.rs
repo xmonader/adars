@@ -38,6 +38,10 @@ mod guide {
         alternatives => "alternatives.md",
         limitations => "limitations.md",
     }
+    // Needs the feature and the dev-dependencies: `cargo test --features serde`.
+    #[cfg(feature = "serde")]
+    #[doc = include_str!("../docs/guide/src/serde.md")]
+    mod serde {}
 }
 
 // Lets the crate's own code use its derive macros, which expand to
@@ -51,6 +55,8 @@ mod distinct;
 pub mod layout;
 pub mod modular;
 pub mod ranged;
+#[cfg(feature = "serde")]
+mod serde_impls;
 mod subtype;
 mod u256;
 

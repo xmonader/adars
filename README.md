@@ -3,8 +3,8 @@
 Ada's best ideas, as a Rust library: **ranged, modular, decimal and distinct
 types, arrays indexed by any discrete type, subtype predicates,
 representation clauses, contracts you can prove with Kani, protected
-objects and rendezvous.** No dependencies, `#![forbid(unsafe_code)]`, and
-`no_std` except for tasking.
+objects and rendezvous.** No dependencies (`serde` support is an optional
+feature), `#![forbid(unsafe_code)]`, and `no_std` except for tasking.
 
 **[Website](https://xmonader.github.io/adars/)** ·
 **[Guide](https://xmonader.github.io/adars/guide/)** ·

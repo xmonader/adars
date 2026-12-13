@@ -18,7 +18,7 @@ categories = ["rust-patterns", "no-std", "concurrency", "development-tools::test
 include = ["src/**/*.rs", "docs/guide/src/**/*.md", "tests/**/*.rs", "tests/data/*", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
 
 [package.metadata.docs.rs]
-features = ["std", "derive"]
+features = ["std", "derive", "serde"]
 
 [features]
 default = ["std", "derive"]
@@ -35,6 +35,10 @@ assertion-policy-ignore = ["adars_derive?/assertion-policy-ignore"]
 # it: `kani = ["adars/kani"]`). Off by default, so
 # ordinary builds see no `cfg(kani)` attributes at all.
 kani = ["derive", "adars_derive/kani"]
+# `Serialize` and `Deserialize` for the ranged, modular, decimal and distinct
+# types and `DArray`, with every value checked on the way in. Works without
+# `std`. Pulls in `serde` (without its derive), the only optional dependency.
+serde = ["dep:serde"]
 
 [lints.rust]
 # `cfg(kani)` is set by the Kani verifier for the harnesses in src/proofs.rs.
@@ -42,3 +46,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [dependencies]
 adars_derive = { path = "adars_derive", version = "0.1.1", optional = true }
+serde = { version = "1.0.200", optional = true, default-features = false }
+
+[dev-dependencies]
+serde = { version = "1.0.200", features = ["derive"] }
+serde_json = "1"
+bincode = "1"

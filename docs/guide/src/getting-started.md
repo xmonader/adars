@@ -29,6 +29,7 @@ fn main() {
 | `derive` | yes | `#[derive(Discrete)]`, `#[derive(BitField)]`, `#[layout]`, `distinct!`, and the contract attributes. |
 | `assertion-policy-ignore` | no | Compiles every contract to nothing, like Ada's `pragma Assertion_Policy (Ignore)`. Cargo unifies features: one crate enabling it turns contracts off for the whole build. |
 | `kani` | no | Also emits contracts as Kani function contracts. See [Proving contracts with Kani](kani.md). |
+| `serde` | no | `Serialize` and `Deserialize`, with every value checked on the way in. Adds `serde` as the one dependency. See [Serde](serde.md). |
 
 For a `no_std` build:
 

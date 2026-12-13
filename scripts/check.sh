@@ -19,6 +19,7 @@ cargo fmt --all --check
 step "clippy (deny warnings)"
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --features assertion-policy-ignore -- -D warnings
+cargo clippy --workspace --all-targets --features serde -- -D warnings
 
 step "tests: default features"
 cargo test --workspace
@@ -26,12 +27,17 @@ cargo test --workspace
 step "tests: contracts compiled out"
 cargo test --features assertion-policy-ignore --test contracts_ignored
 
-step "build: no_std, with and without macros"
+step "tests: serde (with its guide chapter)"
+cargo test --features serde --test serde
+cargo test --features serde --doc
+
+step "build: no_std, with and without macros and serde"
 cargo build --no-default-features
 cargo build --no-default-features --features derive
+cargo build --no-default-features --features serde
 
 step "docs (deny warnings)"
-RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace --features serde
 
 if rustup toolchain list | grep -q "^$MSRV"; then
     step "tests on MSRV $MSRV"
