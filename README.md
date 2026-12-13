@@ -193,6 +193,10 @@ assert_eq!(name.len(), 3);   // derefs to the base type
 
 ## Protected objects
 
+The tasking types (`Protected`, `Hub`/`Entry`/`Select`, `Periodic`) are for
+OS threads, like Ada tasks: their waits block the thread, so keep them out
+of async tasks.
+
 Entries wait on a barrier. The barrier is checked again after every change,
 so callers never write `notify` or a wait loop.
 

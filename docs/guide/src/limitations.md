@@ -34,6 +34,15 @@
 
 ## Tasking
 
+- Tasking is for OS threads, as Ada tasks are. `Protected` waits,
+  `Entry::call`, `Select` and `Periodic` block the thread they run on. In
+  async code (tokio, async-std, smol) that thread is an executor worker:
+  blocking it stalls every task scheduled there. Use them on threads you
+  spawn yourself (`std::thread::spawn`, or tokio's `spawn_blocking` for a
+  short wait), and use the runtime's own channels, locks and intervals
+  inside async tasks. `Protected::function`, `procedure` and
+  `try_entry` never wait: they only take a lock briefly and are fine
+  anywhere a `std::sync::Mutex` is.
 - A task's `Hub` belongs to the server thread. Dropping it terminates the
   task: callers get `CallError::Terminated`, and a `Select` still waiting on
   its entries panics (`Tasking_Error`).

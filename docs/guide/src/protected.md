@@ -6,6 +6,10 @@ condition to become true. In `adars` it is `Protected<T>`: a value of type
 `T` behind a lock, with a built-in way to say "wait until this holds, then
 act".
 
+Waiting operations block the calling thread, so they belong on OS
+threads, not inside async tasks; see
+[Limitations](limitations.md#tasking).
+
 This chapter shows the bug it removes, the basic operations, the timed and
 conditional forms, exactly what happens on a panic, and four complete
 patterns.

@@ -23,6 +23,11 @@ uses [Semantic Versioning](https://semver.org/).
   body finishes, awaits included; `return` and `?` keep working. It used to
   be a compile error.
 
+### Documentation
+
+- The guide and README say plainly that the tasking types block the thread
+  and belong on OS threads, not inside async tasks.
+
 ## [0.1.1] - 2026-12-10
 
 ### Added
