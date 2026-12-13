@@ -15,7 +15,7 @@ documentation = "https://docs.rs/adars"
 readme = "README.md"
 keywords = ["ada", "ranged", "contracts", "safety", "concurrency"]
 categories = ["rust-patterns", "no-std", "concurrency", "development-tools::testing"]
-include = ["src/**/*.rs", "docs/guide/src/**/*.md", "tests/**/*.rs", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
+include = ["src/**/*.rs", "docs/guide/src/**/*.md", "tests/**/*.rs", "tests/data/*", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
 
 [package.metadata.docs.rs]
 features = ["std", "derive"]

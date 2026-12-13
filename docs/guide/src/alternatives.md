@@ -35,7 +35,7 @@ Download figures are from crates.io in December 2026, rounded.
 |-------|----------|---------------------|
 | `std::num::Wrapping` | Wrapping arithmetic modulo 2^bits. | Power-of-two moduli only. `ModU8<24>` wraps at any modulus and has `pow` and `inverse`. |
 | [`num-modular`](https://crates.io/crates/num-modular) | Fast modular arithmetic on integers, including Montgomery forms. | Built for number theory and speed; adars makes the modulus part of the type. |
-| [`rust_decimal`](https://crates.io/crates/rust_decimal) | 96-bit decimal with a run-time scale, for finance. | The usual choice for money with a wide range and many operations. adars `Decimal<DIGITS, SCALE>` fixes digits and scale in the type (Ada's `delta ... digits`), stores an `i64`, never rounds silently, and makes the product's type explicit. |
+| [`rust_decimal`](https://crates.io/crates/rust_decimal) | 96-bit decimal with a run-time scale, for finance. | The usual choice for money with a wide range and many operations. adars `Decimal<DIGITS, SCALE>` fixes digits and scale in the type (Ada's `delta ... digits`), stores an `i64` (`WideDecimal`: an `i128`, up to 38 digits), never rounds silently, and makes the product's type explicit. |
 | [`fixed`](https://crates.io/crates/fixed) | Binary fixed point (`I16F16`). | Binary fractions, ideal for DSP and embedded maths; cannot represent 0.1 exactly, so not for money. |
 | [`bigdecimal`](https://crates.io/crates/bigdecimal) | Arbitrary precision, heap-allocated. | Unbounded size; adars decimals are fixed size and `no_std`. |
 

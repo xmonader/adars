@@ -683,9 +683,9 @@ assert_eq!((sum / 3).to_string(), "14.1"); // truncated: 14.1666...
 
 ## Pitfalls and limits
 
-- **18 digits at most.** The storage is an `i64`. A value that needs more,
-  such as a national budget in a currency with tiny units, or a
-  high-precision constant, does not fit. Use a big-decimal library.
+- **18 digits at most** in a `Decimal`. The storage is an `i64`. For more,
+  up to 38 digits, use [`WideDecimal`](#wide-decimals-up-to-38-digits).
+  Beyond that, use a big-decimal library.
 - **Precision is in the type, not the value.** `1.5` and `1.50` are the same
   value in a `Decimal<9, 2>`, and there is no way to represent "2 significant
   digits". `rust_decimal` and `bigdecimal` track scale per value.
@@ -706,6 +706,56 @@ assert_eq!((sum / 3).to_string(), "14.1"); // truncated: 14.1666...
 - **`to_f64` is lossy** above 2^53 raw units, and the result is never exactly
   a decimal fraction.
 
+## Wide decimals: up to 38 digits
+
+Some amounts are counted in units so small that 18 digits are not enough.
+An Ethereum amount has 18 decimals, so the widest `Decimal` for it,
+`Decimal<18, 18>`, stops below 1 ETH. A NEAR amount has 24 decimals. `WideDecimal<DIGITS, SCALE>` is the same type as `Decimal`, stored
+as an `i128`, with `DIGITS` up to 38:
+
+```rust
+use adars::{DecimalError, WideDecimal};
+
+type Eth = WideDecimal<38, 18>;    // 20 integer digits, 18 decimals
+type Near = WideDecimal<36, 24>;   // 12 integer digits, 24 decimals
+
+let balance: Near = "1234.567890123456789012345678".parse().unwrap();
+assert_eq!(balance.to_string(), "1234.567890123456789012345678");
+// 25 decimals is one too many: an error, never a silent rounding.
+assert_eq!("0.0000000000000000000000001".parse::<Near>(), Err(DecimalError::TooPrecise));
+
+let wei = Eth::from_raw(1).unwrap();                // the smallest unit
+let one_eth = Eth::from_int(1).unwrap();
+assert_eq!((one_eth - wei).to_string(), "0.999999999999999999");
+
+// Products and quotients go through 256 bits, so this cannot overflow on
+// the way, only in the result type you ask for.
+let price = WideDecimal::<12, 2>::lit("3141.59");   // USD per ETH
+let usd: WideDecimal<38, 2> = one_eth.mul_round(price).unwrap();
+assert_eq!(usd.to_string(), "3141.59");
+let back: Eth = usd.div(price).unwrap();
+assert_eq!(back, one_eth);
+```
+
+Everything in this chapter holds for `WideDecimal` too: `lit`, `parse`,
+`checked_*`, `mul`/`div` with an explicit result type, truncation by default,
+`mul_round`, `div_round`, `convert`, `round`, `Display`, `Sum`. The
+differences are the integer types at the edges (`from_raw`, `raw`,
+`from_int`, `trunc` and `* n` / `/ n` use `i128`), and that it is 16 bytes.
+
+`mul` and `div` take two `WideDecimal`s. To combine one with a `Decimal`,
+convert first: `WideDecimal::from(d)` is exact, and
+`Decimal::try_from(w)` fails with `Overflow` past 18 digits.
+
+```rust
+use adars::{Decimal, WideDecimal};
+
+let fee = Decimal::<6, 4>::lit("0.0030");
+let wide = WideDecimal::from(fee);
+assert_eq!(wide.to_string(), "0.0030");
+assert_eq!(Decimal::<6, 4>::try_from(wide), Ok(fee));
+```
+
 ## Compared with other crates
 
 | Crate or type | Approach | Difference from `adars` |
@@ -725,6 +775,7 @@ one of the others is the better tool.
 | Task | Code |
 |------|------|
 | Declare | `type Money = Decimal<12, 2>;` (1 to 18 digits, scale up to digits) |
+| Declare, wide | `type Wei = WideDecimal<38, 18>;` (1 to 38 digits, `i128` inside) |
 | Literal | `Money::lit("19.99")`, compile-checked in a `const` |
 | Parse | `Money::parse(s)`, `s.parse::<Money>()`: `Result<_, DecimalError>` |
 | From integer, from raw units | `Money::from_int(5)`, `Money::from_raw(1999)` |

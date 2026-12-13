@@ -133,6 +133,18 @@ assert_eq!(tax.to_string(), "4.20");
 assert!("1.234".parse::<Money>().is_err());      // never rounds silently
 ```
 
+`WideDecimal<DIGITS, SCALE>` is the same type with up to 38 digits in an
+`i128`, for amounts counted in tiny units (18 or 24 decimals); its products
+and quotients are computed in 256 bits.
+
+```rust
+use adars::WideDecimal;
+
+type Near = WideDecimal<36, 24>;                 // 24 decimals ("yocto")
+let amount: Near = "1.5".parse().unwrap();
+assert_eq!(amount.raw(), 1_500_000_000_000_000_000_000_000);
+```
+
 ## Discrete types and enum-indexed arrays
 
 ```rust

@@ -52,6 +52,7 @@ pub mod layout;
 pub mod modular;
 pub mod ranged;
 mod subtype;
+mod u256;
 
 #[cfg(feature = "std")]
 pub mod periodic;
@@ -63,7 +64,7 @@ mod protected;
 pub mod rendezvous;
 
 pub use darray::DArray;
-pub use decimal::{Decimal, DecimalError};
+pub use decimal::{Decimal, DecimalError, WideDecimal};
 pub use discrete::{Discrete, DiscreteRange};
 pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
 pub use layout::{BitField, LayoutError};

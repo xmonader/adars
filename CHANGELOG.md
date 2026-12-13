@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `WideDecimal<DIGITS, SCALE>`: `Decimal` with up to 38 digits in an
+  `i128`, for amounts in tiny units (18 or 24 decimals). Products and
+  quotients are computed in 256 bits. Converts from `Decimal` with `From`
+  and back with `TryFrom`.
 - `#[post]` works on `async fn`: the postconditions are checked when the
   body finishes, awaits included; `return` and `?` keep working. It used to
   be a compile error.

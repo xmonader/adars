@@ -18,6 +18,9 @@ use core::iter::Sum;
 use core::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 use core::str::FromStr;
 
+mod wide;
+pub use wide::WideDecimal;
+
 /// Errors from decimal arithmetic and parsing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -74,6 +77,123 @@ const fn rescale(raw: i128, from: u32, to: u32, round: bool) -> Option<i128> {
     } else {
         Some(divide(raw, pow10(from - to), round))
     }
+}
+
+const fn pow10_u(n: u32) -> u128 {
+    let mut r = 1u128;
+    let mut i = 0;
+    while i < n {
+        r *= 10;
+        i += 1;
+    }
+    r
+}
+
+/// Parse decimal text at `scale` fractional digits into its sign and
+/// `|raw|`, which must be below `limit`. Shared by both decimal types; see
+/// [`Decimal::parse`] for the syntax.
+pub(crate) const fn parse_raw(
+    s: &str,
+    scale: u32,
+    limit: u128,
+) -> Result<(bool, u128), DecimalError> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'-' || b[i] == b'+') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    let mut raw: u128 = 0;
+    let mut digits = 0u32;
+    let mut frac: Option<u32> = None;
+    let mut prev_digit = false;
+    while i < b.len() {
+        let c = b[i];
+        match c {
+            b'0'..=b'9' => {
+                if let Some(f) = frac {
+                    frac = Some(f + 1);
+                    // Digits past `scale` must be zeros: `1.500` is
+                    // exactly `1.50`; `1.505` is not representable.
+                    if f >= scale {
+                        if c != b'0' {
+                            return Err(DecimalError::TooPrecise);
+                        }
+                        digits += 1;
+                        prev_digit = true;
+                        i += 1;
+                        continue;
+                    }
+                }
+                raw = match raw.checked_mul(10) {
+                    Some(r) if r + ((c - b'0') as u128) < limit => r + (c - b'0') as u128,
+                    _ => return Err(DecimalError::Overflow),
+                };
+                digits += 1;
+                prev_digit = true;
+            }
+            // `_` only between two digits, as in Ada.
+            b'_' if prev_digit && i + 1 < b.len() && b[i + 1].is_ascii_digit() => {
+                prev_digit = false
+            }
+            b'.' if frac.is_none() && prev_digit => {
+                frac = Some(0);
+                prev_digit = false;
+            }
+            _ => return Err(DecimalError::Syntax),
+        }
+        i += 1;
+    }
+    if digits == 0 || !prev_digit {
+        return Err(DecimalError::Syntax);
+    }
+    let have = match frac {
+        Some(f) if f > scale => scale,
+        Some(f) => f,
+        None => 0,
+    };
+    match raw.checked_mul(pow10_u(scale - have)) {
+        Some(r) if r < limit => Ok((neg, r)),
+        _ => Err(DecimalError::Overflow),
+    }
+}
+
+/// Write `±abs × 10^-scale` with exactly `scale` fractional digits.
+pub(crate) fn fmt_raw(
+    f: &mut fmt::Formatter<'_>,
+    nonneg: bool,
+    abs: u128,
+    scale: u32,
+) -> fmt::Result {
+    let unit = pow10_u(scale);
+    // Build into a stack buffer so width, `+` and zero-padding flags
+    // apply to the whole number; the sign goes through `pad_integral`.
+    let mut buf = [0u8; 48];
+    let mut w = Writer {
+        buf: &mut buf,
+        len: 0,
+    };
+    let r = if scale == 0 {
+        fmt::write(&mut w, format_args!("{abs}"))
+    } else {
+        fmt::write(
+            &mut w,
+            format_args!(
+                "{}.{:0width$}",
+                abs / unit,
+                abs % unit,
+                width = scale as usize
+            ),
+        )
+    };
+    r.map_err(|_| fmt::Error)?;
+    let len = w.len;
+    f.pad_integral(
+        nonneg,
+        "",
+        core::str::from_utf8(&buf[..len]).map_err(|_| fmt::Error)?,
+    )
 }
 
 /// A decimal fixed-point number: `DIGITS` significant digits, `SCALE` of
@@ -171,64 +291,14 @@ impl<const DIGITS: u32, const SCALE: u32> Decimal<DIGITS, SCALE> {
     ///
     /// `TooPrecise` for a nonzero fractional digit past `SCALE`, `Overflow` for more than `DIGITS` digits, and `Syntax` for text that is not a decimal literal.
     pub const fn parse(s: &str) -> Result<Self, DecimalError> {
-        let b = s.as_bytes();
-        let mut i = 0;
-        let mut neg = false;
-        if i < b.len() && (b[i] == b'-' || b[i] == b'+') {
-            neg = b[i] == b'-';
-            i += 1;
-        }
-        let mut raw: i128 = 0;
-        let mut digits = 0u32;
-        let mut frac: Option<u32> = None;
-        let mut prev_digit = false;
-        while i < b.len() {
-            let c = b[i];
-            match c {
-                b'0'..=b'9' => {
-                    if let Some(f) = frac {
-                        frac = Some(f + 1);
-                        // Digits past `SCALE` must be zeros: `1.500` is
-                        // exactly `1.50`; `1.505` is not representable.
-                        if f >= SCALE {
-                            if c != b'0' {
-                                return Err(DecimalError::TooPrecise);
-                            }
-                            digits += 1;
-                            prev_digit = true;
-                            i += 1;
-                            continue;
-                        }
-                    }
-                    raw = raw * 10 + (c - b'0') as i128;
-                    if raw >= Self::LIMIT {
-                        return Err(DecimalError::Overflow);
-                    }
-                    digits += 1;
-                    prev_digit = true;
-                }
-                // `_` only between two digits, as in Ada.
-                b'_' if prev_digit && i + 1 < b.len() && b[i + 1].is_ascii_digit() => {
-                    prev_digit = false
-                }
-                b'.' if frac.is_none() && prev_digit => {
-                    frac = Some(0);
-                    prev_digit = false;
-                }
-                _ => return Err(DecimalError::Syntax),
+        let () = Self::VALID;
+        match parse_raw(s, SCALE, Self::LIMIT as u128) {
+            Ok((neg, abs)) => {
+                let raw = abs as i128;
+                Self::from_wide(if neg { -raw } else { raw })
             }
-            i += 1;
+            Err(e) => Err(e),
         }
-        if digits == 0 || !prev_digit {
-            return Err(DecimalError::Syntax);
-        }
-        let have = match frac {
-            Some(f) if f > SCALE => SCALE,
-            Some(f) => f,
-            None => 0,
-        };
-        let raw = raw * pow10(SCALE - have);
-        Self::from_wide(if neg { -raw } else { raw })
     }
 
     /// A literal. In a `const` an invalid literal is a **compile error**;
@@ -518,30 +588,7 @@ impl<'a, const D: u32, const S: u32> Sum<&'a Self> for Decimal<D, S> {
 /// Always shows exactly `SCALE` fractional digits: `12.30`, `-0.05`.
 impl<const D: u32, const S: u32> fmt::Display for Decimal<D, S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let unit = pow10(S) as u128;
-        let abs = self.0.unsigned_abs() as u128;
-        // Build into a stack buffer so width, `+` and zero-padding flags
-        // apply to the whole number; the sign goes through `pad_integral`.
-        let mut buf = [0u8; 48];
-        let mut w = Writer {
-            buf: &mut buf,
-            len: 0,
-        };
-        let r = if S == 0 {
-            fmt::write(&mut w, format_args!("{abs}"))
-        } else {
-            fmt::write(
-                &mut w,
-                format_args!("{}.{:0width$}", abs / unit, abs % unit, width = S as usize),
-            )
-        };
-        r.map_err(|_| fmt::Error)?;
-        let len = w.len;
-        f.pad_integral(
-            self.0 >= 0,
-            "",
-            core::str::from_utf8(&buf[..len]).map_err(|_| fmt::Error)?,
-        )
+        fmt_raw(f, self.0 >= 0, self.0.unsigned_abs() as u128, S)
     }
 }
 
