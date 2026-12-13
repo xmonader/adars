@@ -275,3 +275,41 @@ fn number_helper_in_binary_formats_is_an_f64() {
     assert_eq!(&b[..8], &19.99f64.to_le_bytes());
     assert_eq!(bincode::deserialize::<Wire>(&b).unwrap(), w);
 }
+
+/// The serde example on the website (site/index.html, `#serde`).
+#[test]
+fn website_example() {
+    use adars::RangedU8;
+
+    #[derive(Debug, Deserialize)]
+    #[allow(dead_code)]
+    struct Plain {
+        port: u32,
+        discount_pct: u8,
+        price_eur: f64,
+    }
+    let _l: Plain =
+        from_str(r#"{"port": 70000, "discount_pct": 150, "price_eur": 10.005}"#).unwrap();
+
+    #[derive(Debug, Deserialize)]
+    #[allow(dead_code)]
+    struct Listen {
+        port: RangedU16<1, 65535>,
+        discount_pct: RangedU8<0, 100>,
+        #[serde(with = "adars::serde_number")]
+        price_eur: Decimal<12, 2>,
+    }
+    let err = from_str::<Listen>(r#"{"port": 8080, "discount_pct": 150, "price_eur": 10.00}"#)
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "value 150 not in range 0 ..= 100 at line 1 column 34"
+    );
+    assert!(from_str::<Listen>(r#"{"port": 70000, "discount_pct": 1, "price_eur": 1}"#).is_err());
+    assert!(from_str::<Listen>(r#"{"port": 1, "discount_pct": 1, "price_eur": 10.005}"#).is_err());
+
+    // The decimal section's WideDecimal lines.
+    type Near = WideDecimal<36, 24>;
+    let amount: Near = "1.5".parse().unwrap();
+    assert_eq!(amount.raw(), 1_500_000_000_000_000_000_000_000);
+}

@@ -34,7 +34,7 @@ p{margin:0 0 1em;max-width:62ch}
 code{font:400 .92em "IBM Plex Mono",ui-monospace,monospace;background:var(--panel);padding:.05em .3em;border-radius:3px}
 .wrap{max-width:1160px;margin:0 auto;padding:0 20px}
 nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
-nav .wrap{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+nav .wrap{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
 nav b{font:700 22px "Barlow Semi Condensed",sans-serif;margin-right:8px}
 nav a{color:var(--ink);text-decoration:none;font-size:15px;padding:2px 0;border-bottom:2px solid transparent}
 nav a:hover{border-color:var(--sig)}
@@ -120,13 +120,13 @@ footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;padding:0;mar
 </head>
 <body>
 <nav><div class="wrap"><b>adars</b>
-<a href="#ranged">Ranges</a><a href="#distinct">Distinct</a><a href="#contracts">Contracts</a><a href="#decimal">Decimal</a><a href="#modular">Modular</a><a href="#discrete">Arrays</a><a href="#subtype">Subtypes</a><a href="#layout">Bit layout</a><a href="#tasking">Tasking</a><a href="#ladder">Proof</a><a href="#map">Ada table</a><a href="#start">Quick start</a><a href="guide/">Guide</a><a href="api/adars/">API</a><a href="https://github.com/xmonader/adars">GitHub</a></div></nav>
+<a href="#ranged">Ranges</a><a href="#distinct">Distinct</a><a href="#contracts">Contracts</a><a href="#decimal">Decimal</a><a href="#modular">Modular</a><a href="#discrete">Arrays</a><a href="#subtype">Subtypes</a><a href="#layout">Bit layout</a><a href="#serde">Serde</a><a href="#tasking">Tasking</a><a href="#ladder">Proof</a><a href="#map">Ada table</a><a href="#start">Quick start</a><a href="guide/">Guide</a><a href="api/adars/">API</a><a href="https://github.com/xmonader/adars">GitHub</a></div></nav>
 
 <header class="hero"><div class="wrap">
 <div>
 <h1>adars</h1>
 <p class="lede">Ada's best ideas as a Rust library. Ada is the language used for avionics, rail and space software, and these ideas are why: a number can be told to stay between 1 and 12, a function can state what it promises, and the checker refuses the rest.</p>
-<ul class="facts"><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>no_std core</li><li>MSRV 1.86</li></ul>
+<ul class="facts"><li>Zero dependencies (serde optional)</li><li><code>#![forbid(unsafe_code)]</code></li><li>no_std core</li><li>MSRV 1.86</li></ul>
 <a class="btn" href="#start">Quick start</a><a class="btn alt" href="#ranged">See the bugs it catches</a><a class="btn alt" href="guide/">Read the guide</a>
 </div>
 <svg class="dial" viewBox="-10 0 380 220" role="img" aria-label="A dial with a green band from 1 to 12. The needle rests against a stop just past 12. A dashed needle at 13 is marked rejected.">
@@ -222,8 +222,9 @@ impl Account {
     }
 }</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a.deposit(1000)</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>precondition failed in `deposit`: self.balance + amount &lt;= self.limit (over the limit)</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a body that adds one too many</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>postcondition failed in `buggy_deposit`: self.balance == old(self.balance) + amount</code></pre></div></figure><figure class="blk err"><figcaption><span>Panic: a method that leaves the object broken</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>type invariant of `Account` violated on exit from `sneaky`: self.balance &lt;= self.limit</code></pre></div></figure></div></div></section><section id="decimal"><div class="row"><div class="txt"><h2>0.1 + 0.2 is not 0.3</h2><p>Binary floating point cannot hold 0.10, so money adds up wrong in the last digits, and every price calculation needs a rounding decision someone has to remember to make.</p>
 <p><code>Decimal&lt;DIGITS, SCALE&gt;</code> is exact decimal fixed point stored in an <code>i64</code>. Parsing never rounds silently. Multiplication and division give a result type you choose, and the rounding is a method name: <code>mul</code> truncates, <code>mul_round</code> rounds.</p>
+<p>For amounts in tiny units, such as a token with 18 or 24 decimals, <code>WideDecimal</code> is the same type with up to 38 digits in an <code>i128</code>, multiplying and dividing through 256 bits.</p>
 <p class="get"><b>You get:</b> exact sums, a compile error for a malformed literal in a <code>const</code>, and a parse error instead of a silent cut when a string has too many decimals.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let total = 0.1_f64 + 0.2;
-assert!(total != 0.3);       // 0.30000000000000004</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::Decimal;
+assert!(total != 0.3);       // 0.30000000000000004</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{Decimal, WideDecimal};
 
 type Money = Decimal&lt;12, 2&gt;;     // two decimals, up to 12 digits
 type Rate  = Decimal&lt;6, 4&gt;;
@@ -236,7 +237,11 @@ let tax: Money = price.mul(VAT).unwrap();        // 4.1979 truncated
 assert_eq!(tax.to_string(), "4.19");
 let tax: Money = price.mul_round(VAT).unwrap();  // rounded on request
 assert_eq!(tax.to_string(), "4.20");
-assert!("1.234".parse::&lt;Money&gt;().is_err());      // never rounds silently</code></pre></div></figure><figure class="blk err"><figcaption><span>Error value for "1.234".parse::<Money>()</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>TooPrecise</code></pre></div></figure></div></div></section><section id="modular"><div class="row"><div class="txt"><h2>Midnight minus one hour</h2><p>Clock, angle and sequence-number arithmetic wraps around. With a plain <code>u8</code>, <code>0 - 1</code> panics in debug builds and quietly becomes 255 in release builds, and <code>% 24</code> has to be sprinkled over every operation.</p>
+assert!("1.234".parse::&lt;Money&gt;().is_err());      // never rounds silently
+
+type Near = WideDecimal&lt;36, 24&gt;;               // 24 decimals ("yocto")
+let amount: Near = "1.5".parse().unwrap();
+assert_eq!(amount.raw(), 1_500_000_000_000_000_000_000_000);</code></pre></div></figure><figure class="blk err"><figcaption><span>Error value for "1.234".parse::&lt;Money&gt;()</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>TooPrecise</code></pre></div></figure></div></div></section><section id="modular"><div class="row"><div class="txt"><h2>Midnight minus one hour</h2><p>Clock, angle and sequence-number arithmetic wraps around. With a plain <code>u8</code>, <code>0 - 1</code> panics in debug builds and quietly becomes 255 in release builds, and <code>% 24</code> has to be sprinkled over every operation.</p>
 <p><code>ModU8&lt;24&gt;</code> is a number modulo 24. Any modulus works, not only powers of two. Addition, subtraction and negation stay inside the type. Converting an out-of-range number is an error, and <code>modulo</code> is the explicit way to wrap.</p>
 <p class="get"><b>You get:</b> wrap-around that is part of the type, not a habit.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let hour: u8 = 0;
 let prev = hour - 1;   // debug: panic. release: wraps to 255</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::ModU8;
@@ -302,8 +307,28 @@ let s = Status { mode: Mode::Run, ready: true, prio: RangedU8::lit::&lt;3&gt;() 
 assert_eq!(s.to_bits(), 0b0011_1001);
 assert_eq!(Status::from_bits(0b0011_1001).unwrap(), s);
 assert!(Status::from_bits(0b0011_1010).is_err());   // mode 2 is not a Mode</code></pre></div></figure><figure class="blk err"><figcaption><span>Errors from from_bits</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>invalid bits 0x2 for field `mode` of `Status`    (from 0b0011_1010)
-invalid bits 0x0 for field `prio` of `Status`    (from 0b0000_0001)</code></pre></div></figure></div></div></section><section id="tasking"><div class="row"><div class="txt"><h2>Waiting for a full queue</h2><p>A bounded queue between threads in plain Rust needs a <code>Mutex</code>, a <code>Condvar</code>, a <code>while</code> loop around every wait, and a <code>notify</code> on every change. Forget one and you get a hang that shows up once a week.</p>
-<p><code>Protected</code> is Ada's protected object: an <code>entry</code> takes a barrier and a body, and the barrier is re-checked after every change. For tasks that talk directly, a server owns a <code>Hub</code> with typed entries, a caller blocks until the server accepts, and <code>Select</code> waits on several guarded entries at once. <code>Periodic</code> gives loops that release at <code>start + k * period</code> however long each pass takes, with no drift. These need <code>std</code>; the rest of adars does not.</p>
+invalid bits 0x0 for field `prio` of `Status`    (from 0b0000_0001)</code></pre></div></figure></div></div></section><section id="serde"><div class="row"><div class="txt"><h2>70000 is not a port</h2><p>A range in the code is only as good as the data that reaches it. A JSON field arrives as <code>70000</code> for a port, <code>150</code> for a percentage or <code>10.005</code> for an amount in cents, and a plain <code>u32</code> or <code>f64</code> takes it without a word.</p>
+<p>With the <code>serde</code> feature, every adars type checks its value while it is deserialized: ranged and modular types are their integer, decimals are exact strings (and read numbers too), distinct types are their base, and a <code>DArray</code> needs exactly <code>N</code> elements. Where a protocol fixes an amount as a JSON number, <code>#[serde(with = "adars::serde_number")]</code> writes one, exactly or not at all.</p>
+<p class="get"><b>You get:</b> a struct that cannot be built from bad data, and an error that names the rule that failed. The feature is off by default and adds <code>serde</code> as the only dependency.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the bug</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>#[derive(Deserialize)]
+struct Listen { port: u32, discount_pct: u8, price_eur: f64 }
+
+let l: Listen = serde_json::from_str(
+    r#"{"port": 70000, "discount_pct": 150, "price_eur": 10.005}"#,
+).unwrap();                       // accepted, all three</code></pre></div></figure><figure class="blk ok"><figcaption><span>adars, features = ["serde"]</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>use adars::{Decimal, RangedU8, RangedU16};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Listen {
+    port: RangedU16&lt;1, 65535&gt;,
+    discount_pct: RangedU8&lt;0, 100&gt;,
+    #[serde(with = "adars::serde_number")]
+    price_eur: Decimal&lt;12, 2&gt;,
+}
+
+let err = serde_json::from_str::&lt;Listen&gt;(
+    r#"{"port": 8080, "discount_pct": 150, "price_eur": 10.00}"#,
+).unwrap_err();</code></pre></div></figure><figure class="blk err"><figcaption><span>Error for the discount</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code>value 150 not in range 0 ..= 100 at line 1 column 34</code></pre></div></figure></div></div></section><section id="tasking"><div class="row"><div class="txt"><h2>Waiting for a full queue</h2><p>A bounded queue between threads in plain Rust needs a <code>Mutex</code>, a <code>Condvar</code>, a <code>while</code> loop around every wait, and a <code>notify</code> on every change. Forget one and you get a hang that shows up once a week.</p>
+<p><code>Protected</code> is Ada's protected object: an <code>entry</code> takes a barrier and a body, and the barrier is re-checked after every change. For tasks that talk directly, a server owns a <code>Hub</code> with typed entries, a caller blocks until the server accepts, and <code>Select</code> waits on several guarded entries at once. <code>Periodic</code> gives loops that release at <code>start + k * period</code> however long each pass takes, with no drift. These need <code>std</code>; the rest of adars does not. Their waits block the thread, as Ada tasks do, so they belong on OS threads, not inside async tasks.</p>
 <p class="get"><b>You get:</b> no wait loops, no notify calls, and a <code>Tasking_Error</code>-style result (<code>CallError::Terminated</code>) when a server has gone.</p></div><div class="code"><figure class="blk bug"><figcaption><span>Plain Rust: the boilerplate</span><button type="button" class="cp">Copy</button></figcaption><div class="scroll"><pre><code class=rs>let (m, cv) = &amp;*q;
 let mut g = m.lock().unwrap();
 while g.len() &gt;= 4 { g = cv.wait(g).unwrap(); }   // easy to write as `if`
@@ -369,7 +394,7 @@ fn deposit_meets_its_contract() {
 // with kani = ["adars/kani"] in [features]:
 // cargo kani --features kani -Z function-contracts</code></pre></div></figure>
 </section>
-<section id="map"><h2>Ada concept to adars</h2><p>If you do read Ada, this is where each idea went.</p><div class="scroll"><table><thead><tr><th>In Ada</th><th>In adars</th></tr></thead><tbody><tr><td><code>type Percent is range 0 .. 100;</code></td><td><code>type Percent = RangedU8&lt;0, 100&gt;;</code></td></tr><tr><td><code>type Hour is mod 24;</code></td><td><code>type Hour = ModU8&lt;24&gt;;</code></td></tr><tr><td><code>type Money is delta 0.01 digits 12;</code></td><td><code>type Money = Decimal&lt;12, 2&gt;;</code></td></tr><tr><td><code>type Meters is new ...;</code></td><td><code>distinct! { type Meters is new ..; }</code></td></tr><tr><td><code>array (Day) of Hours</code></td><td><code>DArray&lt;Day, Hours, 7&gt;</code></td></tr><tr><td><code>T'First, 'Succ, 'Pos, 'Range</code></td><td><code>the Discrete trait</code></td></tr><tr><td><code>with Dynamic_Predicate =&gt; ...</code></td><td><code>subtype! { ... where |v| ... }</code></td></tr><tr><td><code>with Pre, Post, X'Old</code></td><td><code>#[pre(..)], #[post(..)], old(..)</code></td></tr><tr><td><code>with Type_Invariant</code></td><td><code>#[invariant(..)] on an impl block</code></td></tr><tr><td><code>for R use record ... at 0 range ..</code></td><td><code>#[layout(u16)] with #[bits(lo..=hi)]</code></td></tr><tr><td><code>X'Valid</code></td><td><code>from_bits checks every field</code></td></tr><tr><td><code>protected, entry ... when ...</code></td><td><code>Protected&lt;T&gt;</code></td></tr><tr><td><code>task entries, accept, select</code></td><td><code>Hub, Entry, Select</code></td></tr><tr><td><code>delay until Next</code></td><td><code>Periodic, delay_until</code></td></tr></tbody></table></div></section>
+<section id="map"><h2>Ada concept to adars</h2><p>If you do read Ada, this is where each idea went.</p><div class="scroll"><table><thead><tr><th>In Ada</th><th>In adars</th></tr></thead><tbody><tr><td><code>type Percent is range 0 .. 100;</code></td><td><code>type Percent = RangedU8&lt;0, 100&gt;;</code></td></tr><tr><td><code>type Hour is mod 24;</code></td><td><code>type Hour = ModU8&lt;24&gt;;</code></td></tr><tr><td><code>type Money is delta 0.01 digits 12;</code></td><td><code>type Money = Decimal&lt;12, 2&gt;;</code></td></tr><tr><td><code>type Wei is delta 1.0E-18 digits 38;</code></td><td><code>type Wei = WideDecimal&lt;38, 18&gt;;</code></td></tr><tr><td><code>type Meters is new ...;</code></td><td><code>distinct! { type Meters is new ..; }</code></td></tr><tr><td><code>array (Day) of Hours</code></td><td><code>DArray&lt;Day, Hours, 7&gt;</code></td></tr><tr><td><code>T'First, 'Succ, 'Pos, 'Range</code></td><td><code>the Discrete trait</code></td></tr><tr><td><code>with Dynamic_Predicate =&gt; ...</code></td><td><code>subtype! { ... where |v| ... }</code></td></tr><tr><td><code>with Pre, Post, X'Old</code></td><td><code>#[pre(..)], #[post(..)], old(..)</code></td></tr><tr><td><code>with Type_Invariant</code></td><td><code>#[invariant(..)] on an impl block</code></td></tr><tr><td><code>for R use record ... at 0 range ..</code></td><td><code>#[layout(u16)] with #[bits(lo..=hi)]</code></td></tr><tr><td><code>X'Valid</code></td><td><code>from_bits checks every field</code></td></tr><tr><td><code>protected, entry ... when ...</code></td><td><code>Protected&lt;T&gt;</code></td></tr><tr><td><code>task entries, accept, select</code></td><td><code>Hub, Entry, Select</code></td></tr><tr><td><code>delay until Next</code></td><td><code>Periodic, delay_until</code></td></tr></tbody></table></div></section>
 <section id="start" class="cta">
 <div class="qs-head"><h2>Quick start</h2><p>From an empty project to your first checked type in three steps.</p></div>
 <div class="qs">
@@ -420,7 +445,7 @@ precondition failed in `describe`: days &gt;= 28 (no month is that short)</code>
 </div>
 </section>
 </main>
-<footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.1</li><li><a href="guide/">Guide</a></li><li><a href="api/adars/">API reference</a></li><li><a href="https://github.com/xmonader/adars">Source on GitHub</a></li></ul></div></footer>
+<footer><div class="wrap"><ul><li>MIT OR Apache-2.0</li><li>MSRV 1.86</li><li>Zero dependencies (serde optional)</li><li><code>#![forbid(unsafe_code)]</code></li><li>Version 0.1.2</li><li><a href="guide/">Guide</a></li><li><a href="api/adars/">API reference</a></li><li><a href="https://github.com/xmonader/adars">Source on GitHub</a></li></ul></div></footer>
 
 <script>{
 const KW=/^(?:use|let|mut|fn|pub|struct|enum|impl|type|const|for|in|move|where|as|if|else|match|while|return|self|Self|true|false|unsafe|loop)$/;
