@@ -287,7 +287,7 @@ spelling a lifetime (`-> Guard`) fails to compile with E0501: mark it
 `#[skip_invariant]`. Every `pub` item counts as public, `pub(crate)`
 included.
 On an `async fn`, `#[pre]` is checked when the future is first polled, not
-at the call; `#[post]` is not supported there.
+at the call, and `#[post]` when the body finishes.
 
 ```rust
 use adars::{invariant, post, pre};
@@ -365,7 +365,7 @@ Notes:
   "Expected to find recursion_check closure" otherwise).
 - All postconditions of a function are joined into one `ensures`, which
   Kani needs when any of them uses `old`.
-- Postconditions are not emitted for `async` or `const` functions or for
+- Kani postconditions are not emitted for `async` or `const` functions or for
   results that borrow mutably or are `impl Trait`.
 - Kani hands the result over by reference. When a postcondition only reads
   through it (`result.x`, `result[i]`) the reference is used; otherwise the

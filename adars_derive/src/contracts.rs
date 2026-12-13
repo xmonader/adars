@@ -530,9 +530,6 @@ fn wrap(
     if posts.is_empty() {
         code.extend(body);
     } else {
-        if f.is_async {
-            return Err(format!("#[post] is not supported on async fn `{}`", f.name));
-        }
         if f.is_const {
             return Err(format!("#[post] is not supported on const fn `{}`", f.name));
         }
@@ -548,8 +545,23 @@ fn wrap(
             ));
         }
         // `impl Trait` cannot be written as a closure's return type, so leave
-        // it to inference there.
+        // it to inference there. An `async fn` runs its body as an async
+        // block instead, which, like the closure, keeps `return` and `?`
+        // local and captures what it uses as a closure would.
         match &f.ret {
+            _ if f.is_async => {
+                let ret = match &f.ret {
+                    Some(ret) if !ret.iter().any(|t| is_ident(t, "impl")) => {
+                        stream(ret.iter().cloned())
+                    }
+                    Some(_) => q("_", &[]),
+                    None => q("()", &[]),
+                };
+                code.extend(q(
+                    "#[allow(unused_mut)] let mut __adars_ret = ::adars::__private::output::<__S0, _>(async __S1).await;",
+                    &[ret, body],
+                ))
+            }
             Some(ret) if !ret.iter().any(|t| is_ident(t, "impl")) => code.extend(q(
                 "#[allow(unused_mut)] let mut __adars_ret = ::adars::__private::call_once(|| -> __S0 __S1);",
                 &[stream(ret.iter().cloned()), body],

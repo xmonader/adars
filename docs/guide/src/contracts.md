@@ -526,23 +526,54 @@ assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| block_on(fut)))
 assert_eq!(block_on(fetch(4)), 8);
 ```
 
-`#[post]` is not supported on `async fn` and is a compile error:
+`#[post]` works on an `async fn` too. The body runs to completion, awaits
+included, and then the postconditions are checked on `result`. `old(..)`
+is captured on the first poll, together with the preconditions:
+
+```rust
+use adars::post;
+use std::future::Future;
+use std::task::{Context, Poll, Waker};
+
+# fn block_on<F: Future>(f: F) -> F::Output {
+#     let mut f = std::pin::pin!(f);
+#     let mut cx = Context::from_waker(Waker::noop());
+#     loop {
+#         if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+#             return v;
+#         }
+#     }
+# }
+async fn lookup(id: u32) -> Result<u32, String> {
+    if id == 0 { Err("no such id".into()) } else { Ok(id * 10) }
+}
+
+#[post(result.as_ref().is_ok_and(|v| *v >= 10) || result.is_err())]
+async fn price(id: u32) -> Result<u32, String> {
+    let base = lookup(id).await?; // `?` and `return` work as usual
+    Ok(base)
+}
+
+assert_eq!(block_on(price(3)), Ok(30));
+assert!(block_on(price(0)).is_err());
+```
+
+`#[post]` is not supported on a `const fn` and is a compile error:
 
 ```rust,compile_fail
 use adars::post;
 
 #[post(result > 0)]
-async fn a() -> u32 {
+const fn a() -> u32 {
     1
 }
 ```
 
 ```text
-error: #[post] is not supported on async fn `a`
+error: #[post] is not supported on const fn `a`
 ```
 
-The same holds for `const fn`: `#[pre]` is allowed, `#[post]` is
-rejected with "`#[post]` is not supported on const fn".
+`#[pre]` is allowed on a `const fn`.
 
 ### Attribute spelling
 

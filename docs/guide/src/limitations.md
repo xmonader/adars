@@ -25,8 +25,9 @@
 - Methods returning a mutable borrow of `self` are not checked. When such a
   return type hides its lifetime (`-> Guard`), the build fails with E0501;
   mark the method `#[skip_invariant]`.
-- On an `async fn`, `#[pre]` runs when the future is first polled.
-  `#[post]` is not supported on `async` or `const` functions.
+- On an `async fn`, `#[pre]` and the `old(..)` captures run when the
+  future is first polled, `#[post]` when the body finishes.
+  `#[post]` is not supported on `const` functions.
 - Under Kani, a mutating method needs `kani::modifies(self)` after the adars
   attributes, and a postcondition result that is not only projected
   (`result.x`) must be `Clone`.

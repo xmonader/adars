@@ -111,4 +111,11 @@ pub mod __private {
     pub fn call_once<R>(f: impl FnOnce() -> R) -> R {
         f()
     }
+
+    /// Fixes the output type of an `async fn` body wrapped by `#[post]`, so
+    /// `?` inside it knows which error to convert to.
+    #[inline(always)]
+    pub fn output<R, F: core::future::Future<Output = R>>(f: F) -> F {
+        f
+    }
 }

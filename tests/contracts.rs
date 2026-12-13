@@ -277,3 +277,104 @@ fn regressions() {
         "precondition failed in `both`: a > 0 && b > 0"
     );
 }
+
+// ------------------------------------------------------------ async #[post]
+
+fn block_on<F: std::future::Future>(f: F) -> F::Output {
+    use std::task::{Context, Poll, Waker};
+    let mut f = std::pin::pin!(f);
+    let mut cx = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+            return v;
+        }
+    }
+}
+
+/// Pending once before it is ready, so the wrapped body really suspends.
+async fn yield_once() {
+    let mut done = false;
+    std::future::poll_fn(|cx| {
+        if done {
+            std::task::Poll::Ready(())
+        } else {
+            done = true;
+            cx.waker().wake_by_ref();
+            std::task::Poll::Pending
+        }
+    })
+    .await
+}
+
+#[pre(n < 100)]
+#[post(result == n * 2, "doubled")]
+async fn double_async(n: u32) -> u32 {
+    yield_once().await;
+    n * 2
+}
+
+#[post(result < 10)]
+async fn broken_async(n: u32) -> u32 {
+    yield_once().await;
+    n
+}
+
+#[post(result.is_err() || result.as_ref().is_ok_and(|v| *v > 0))]
+async fn parse_async(s: &str) -> Result<u32, std::num::ParseIntError> {
+    yield_once().await;
+    let v: u32 = s.parse()?;
+    if v == 0 {
+        return Ok(1);
+    }
+    Ok(v)
+}
+
+async fn unit_async_inner() {}
+
+#[post(*n == old(*n) + 1)]
+async fn bump_async(n: &mut u32) {
+    unit_async_inner().await;
+    *n += 1;
+}
+
+struct Counter {
+    n: u32,
+}
+
+impl Counter {
+    #[post(self.n == old(self.n) + by)]
+    async fn add(&mut self, by: u32) -> u32 {
+        yield_once().await;
+        self.n += by;
+        self.n
+    }
+}
+
+#[test]
+fn post_on_async_fn() {
+    assert_eq!(block_on(double_async(4)), 8);
+    assert_eq!(block_on(broken_async(3)), 3);
+    let msg = panic_msg(|| {
+        block_on(broken_async(12));
+    })
+    .unwrap();
+    assert!(msg.contains("result < 10"), "{msg}");
+    assert_eq!(block_on(parse_async("7")), Ok(7));
+    assert_eq!(block_on(parse_async("0")), Ok(1));
+    assert!(block_on(parse_async("x")).is_err());
+    let mut n = 1;
+    block_on(bump_async(&mut n));
+    assert_eq!(n, 2);
+    let mut c = Counter { n: 1 };
+    assert_eq!(block_on(c.add(2)), 3);
+    assert_eq!(c.n, 3);
+    // The future is lazy: nothing is checked until it is polled.
+    let fut = double_async(500);
+    drop(fut);
+    assert!(
+        panic_msg(|| {
+            block_on(double_async(500));
+        })
+        .is_some()
+    );
+}
