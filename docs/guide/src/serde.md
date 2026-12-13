@@ -40,6 +40,33 @@ reads all three forms:
 For `WideDecimal` amounts with more than 15 significant digits, send
 strings: the float has already lost digits before adars sees it.
 
+### When the protocol says "number"
+
+Some wire formats have already fixed an amount as a JSON number, and the
+other side will not accept a string. Put `adars::serde_number` on those
+fields (and `adars::serde_number::option` on `Option` fields):
+
+```rust
+use adars::Decimal;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+struct Charge {
+    #[serde(with = "adars::serde_number")]
+    amount_eur: Decimal<12, 2>,
+}
+
+let c: Charge = serde_json::from_str(r#"{"amount_eur": 0.07}"#).unwrap();
+assert_eq!(c.amount_eur.raw(), 7);                       // 7 cents, exactly
+assert_eq!(serde_json::to_string(&c).unwrap(), r#"{"amount_eur":0.07}"#);
+```
+
+The number written is the `f64` whose shortest form is the value's digits,
+so any reader that parses floats normally gets the same amount back. When
+no such `f64` exists, because the value has more significant digits than
+about 15, serializing fails and says to use a string. It never sends an
+approximation. A `Decimal` with at most 15 digits always fits.
+
 ## A whole record
 
 ```rust

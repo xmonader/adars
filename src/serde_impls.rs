@@ -72,7 +72,8 @@ modular!(ModU8: u8, u16, ModU16: u16, u32, ModU32: u32, u64, ModU64: u64, u128);
 // -------------------------------------------------------------- decimals
 
 /// What a decimal type needs from its visitor.
-trait DecimalLike: Sized + fmt::Display {
+/// Public in a private module: it seals `serde_number::NumberDecimal`.
+pub trait DecimalLike: Sized + fmt::Display + PartialEq {
     const EXPECTING: &'static str;
     fn parse(s: &str) -> Result<Self, DecimalError>;
     fn from_i128(n: i128) -> Result<Self, DecimalError>;
@@ -101,7 +102,7 @@ impl<const D: u32, const S: u32> DecimalLike for WideDecimal<D, S> {
     }
 }
 
-struct DecimalVisitor<T>(PhantomData<T>);
+pub(crate) struct DecimalVisitor<T>(pub(crate) PhantomData<T>);
 
 impl<T: DecimalLike> DecimalVisitor<T> {
     fn int<E: de::Error>(n: i128) -> Result<T, E> {
@@ -144,29 +145,51 @@ impl<T: DecimalLike> Visitor<'_> for DecimalVisitor<T> {
     /// `0.07000000000000000666`). Too many fractional digits is an error,
     /// as for text.
     fn visit_f64<E: de::Error>(self, v: f64) -> Result<T, E> {
-        if !v.is_finite() {
-            return Err(E::custom(DecimalError::Syntax));
-        }
-        let mut buf = [0u8; 64];
-        let mut w = Writer {
-            buf: &mut buf,
-            len: 0,
-        };
-        // `{}` on f64 prints the shortest round-trip form, without an
-        // exponent. Longer than the buffer means far outside any decimal
-        // type's range or precision.
-        if fmt::write(&mut w, format_args!("{v}")).is_err() {
-            let e = if v.abs() >= 1.0 {
-                DecimalError::Overflow
-            } else {
-                DecimalError::TooPrecise
-            };
-            return Err(E::custom(e));
-        }
-        let len = w.len;
-        let text = core::str::from_utf8(&buf[..len]).map_err(E::custom)?;
-        T::parse(text).map_err(|e| E::custom(format_args!("{e}: {text}")))
+        from_f64(v)
     }
+}
+
+/// A decimal from a float, read through the float's shortest decimal form.
+pub(crate) fn from_f64<T: DecimalLike, E: de::Error>(v: f64) -> Result<T, E> {
+    if !v.is_finite() {
+        return Err(E::custom(DecimalError::Syntax));
+    }
+    let mut buf = [0u8; 64];
+    let mut w = Writer {
+        buf: &mut buf,
+        len: 0,
+    };
+    // `{}` on f64 prints the shortest round-trip form, without an
+    // exponent. Longer than the buffer means far outside any decimal
+    // type's range or precision.
+    if fmt::write(&mut w, format_args!("{v}")).is_err() {
+        let e = if v.abs() >= 1.0 {
+            DecimalError::Overflow
+        } else {
+            DecimalError::TooPrecise
+        };
+        return Err(E::custom(e));
+    }
+    let len = w.len;
+    let text = core::str::from_utf8(&buf[..len]).map_err(E::custom)?;
+    T::parse(text).map_err(|e| E::custom(format_args!("{e}: {text}")))
+}
+
+/// The `f64` nearest to `v`, correctly rounded (through its exact digits).
+pub(crate) fn to_f64<T: DecimalLike>(v: &T) -> f64 {
+    let mut buf = [0u8; 64];
+    let mut w = Writer {
+        buf: &mut buf,
+        len: 0,
+    };
+    if fmt::write(&mut w, format_args!("{v}")).is_err() {
+        return f64::NAN;
+    }
+    let len = w.len;
+    core::str::from_utf8(&buf[..len])
+        .ok()
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(f64::NAN)
 }
 
 macro_rules! decimal {

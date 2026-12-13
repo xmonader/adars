@@ -15,6 +15,10 @@ uses [Semantic Versioning](https://semver.org/).
   formats (and also read integers and JSON numbers), raw scaled integers in
   binary ones. Works without `std`. Subtypes use serde's
   `try_from`/`into`; see the new guide chapter.
+- `adars::serde_number` (and `serde_number::option`): put
+  `#[serde(with = "adars::serde_number")]` on a decimal field to write it as
+  a JSON number. Exact or an error: a value no `f64` carries exactly is
+  refused, never approximated.
 - `WideDecimal<DIGITS, SCALE>`: `Decimal` with up to 38 digits in an
   `i128`, for amounts in tiny units (18 or 24 decimals). Products and
   quotients are computed in 256 bits. Converts from `Decimal` with `From`

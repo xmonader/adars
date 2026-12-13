@@ -57,6 +57,8 @@ pub mod modular;
 pub mod ranged;
 #[cfg(feature = "serde")]
 mod serde_impls;
+#[cfg(feature = "serde")]
+pub mod serde_number;
 mod subtype;
 mod u256;
 

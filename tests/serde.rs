@@ -200,3 +200,78 @@ fn a_whole_record() {
     assert!(bad("vlan", json!(0)).contains("not in range 1 ..= 4094"));
     assert!(bad("price", json!(10.005)).contains("more fractional digits"));
 }
+
+// ---------------------------------------------------------- serde_number
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Wire {
+    #[serde(with = "adars::serde_number")]
+    eur: Money,
+    #[serde(with = "adars::serde_number")]
+    wide: WideDecimal<38, 18>,
+    #[serde(with = "adars::serde_number::option", default)]
+    tip: Option<Money>,
+}
+
+#[test]
+fn number_helper_writes_numbers_and_reads_everything() {
+    let w = Wire {
+        eur: Money::lit("0.07"),
+        wide: WideDecimal::lit("-12345.6789"),
+        tip: Some(Money::lit("1")),
+    };
+    let text = to_string(&w).unwrap();
+    assert_eq!(text, r#"{"eur":0.07,"wide":-12345.6789,"tip":1.0}"#);
+    assert_eq!(from_str::<Wire>(&text).unwrap(), w);
+    // Strings and integers are still read; a missing or null option is None.
+    let w2: Wire = from_str(r#"{"eur":"0.07","wide":3}"#).unwrap();
+    assert_eq!(w2.tip, None);
+    assert_eq!(w2.wide, WideDecimal::lit("3"));
+    let w3: Wire = from_str(r#"{"eur":1,"wide":1,"tip":null}"#).unwrap();
+    assert_eq!(w3.tip, None);
+    assert!(to_string(&w3).unwrap().ends_with(r#""tip":null}"#));
+    // Never rounds on the way in.
+    assert!(from_str::<Wire>(r#"{"eur":0.075,"wide":1}"#).is_err());
+    assert!(from_str::<Wire>(r#"{"eur":1,"wide":1,"tip":0.001}"#).is_err());
+}
+
+#[test]
+fn number_helper_refuses_values_an_f64_cannot_carry() {
+    // Every 12-digit money value is exact.
+    for v in ["9999999999.99", "-9999999999.99", "0.01", "1234567.89"] {
+        let w = Wire {
+            eur: Money::lit(v),
+            wide: WideDecimal::ZERO,
+            tip: None,
+        };
+        assert_eq!(from_str::<Wire>(&to_string(&w).unwrap()).unwrap(), w, "{v}");
+    }
+    let w = Wire {
+        eur: Money::ZERO,
+        wide: WideDecimal::lit("1.000000000000000001"),
+        tip: None,
+    };
+    let e = to_string(&w).unwrap_err().to_string();
+    assert!(
+        e.contains("decimal 1.000000000000000001 has no exact f64 form"),
+        "{e}"
+    );
+    let w = Wire {
+        eur: Money::ZERO,
+        wide: WideDecimal::lit("12345678901234567"),
+        tip: None,
+    };
+    assert!(to_string(&w).is_err());
+}
+
+#[test]
+fn number_helper_in_binary_formats_is_an_f64() {
+    let w = Wire {
+        eur: Money::lit("19.99"),
+        wide: WideDecimal::lit("0.5"),
+        tip: Some(Money::lit("2.5")),
+    };
+    let b = bincode::serialize(&w).unwrap();
+    assert_eq!(&b[..8], &19.99f64.to_le_bytes());
+    assert_eq!(bincode::deserialize::<Wire>(&b).unwrap(), w);
+}
