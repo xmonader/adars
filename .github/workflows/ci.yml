@@ -21,7 +21,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets
       - run: cargo clippy --workspace --all-targets --features assertion-policy-ignore
       - run: cargo test --workspace
-      - run: cargo test --features assertion-policy-ignore --test contracts_ignored
+      - run: cargo test --features assertion-policy-ignore --test contracts_ignored --test ghost_ignored
       - run: cargo build --no-default-features
       - run: cargo build --no-default-features --features derive
       - run: cargo doc --no-deps --workspace

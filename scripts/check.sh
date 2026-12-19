@@ -25,7 +25,7 @@ step "tests: default features"
 cargo test --workspace
 
 step "tests: contracts compiled out"
-cargo test --features assertion-policy-ignore --test contracts_ignored
+cargo test --features assertion-policy-ignore --test contracts_ignored --test ghost_ignored
 
 step "tests: serde (with its guide chapter)"
 cargo test --features serde --test serde

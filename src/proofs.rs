@@ -284,3 +284,17 @@ fn withdraw_meets_its_contract() {
 fn open_establishes_the_invariant() {
     let _ = Account::open(kani::any());
 }
+
+// ------------------------------------------------------------- prove!
+
+#[kani::proof]
+fn prove_assertions_and_ghost_history() {
+    let mut steps: crate::Ghost<u8> = crate::Ghost::new(0);
+    let mut n: u8 = kani::any();
+    kani::assume(n < 200);
+    let before = n;
+    crate::ghost! { steps.update(|s| *s += 1); }
+    n += 1;
+    crate::prove!(n == before + 1, "n counts one step");
+    crate::prove!(*steps.get() == 1);
+}

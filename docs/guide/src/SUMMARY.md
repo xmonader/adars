@@ -18,6 +18,7 @@
 
 - [Contracts](contracts.md)
 - [Proving contracts with Kani](kani.md)
+- [Ghost state and prove!](ghost.md)
 
 # Concurrency
 

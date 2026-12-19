@@ -31,6 +31,7 @@ mod guide {
         layout => "layout.md",
         contracts => "contracts.md",
         kani => "kani.md",
+        ghost => "ghost.md",
         protected => "protected.md",
         rendezvous => "rendezvous.md",
         periodic => "periodic.md",
@@ -52,6 +53,7 @@ mod darray;
 pub mod decimal;
 mod discrete;
 mod distinct;
+mod ghost;
 pub mod layout;
 pub mod modular;
 pub mod ranged;
@@ -75,6 +77,7 @@ pub use darray::DArray;
 pub use decimal::{Decimal, DecimalError, WideDecimal};
 pub use discrete::{Discrete, DiscreteRange};
 pub use distinct::{ClosedAdd, ClosedMul, ClosedNeg, Distinct, DistinctTag};
+pub use ghost::Ghost;
 pub use layout::{BitField, LayoutError};
 pub use modular::{ModU8, ModU16, ModU32, ModU64};
 pub use ranged::{
