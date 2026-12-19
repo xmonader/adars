@@ -51,7 +51,7 @@ fn invariant_holds_and_fails() {
             x += 1;
         }
     });
-    assert_eq!(m, "loop invariant failed: x < 3 (x stays small)");
+    assert_eq!(m, "loop invariant failed in `loops`: x < 3 (x stays small)");
 }
 
 #[loops]

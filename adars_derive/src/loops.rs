@@ -53,12 +53,23 @@ pub fn invariant_check(args: TokenStream, fname: Option<&str>) -> Result<TokenSt
         return Err("`loop_invariant!` needs a condition".into());
     }
     let cond = stream(cond);
-    let at = fname.map_or(String::new(), |f| format!(" in `{f}`"));
-    let text = format!("loop invariant failed{at}: {}", pretty(&cond));
-    Ok(q(
-        "{ if !(__S0) { ::core::panic!(\"{}\", __S1); } }",
-        &[cond, message(&text, msg)],
-    ))
+    let shown = pretty(&cond);
+    Ok(match fname {
+        Some(f) => q(
+            "{ if !(__S0) { ::core::panic!(\"{}\", __S1); } }",
+            &[
+                cond,
+                message(&format!("loop invariant failed in `{f}`: {shown}"), msg),
+            ],
+        ),
+        // Without `#[loops]` the function is unknown: name the module, as
+        // `prove!` does.
+        None => q(
+            "{ if !(__S0) { ::core::panic!(\"loop invariant failed in `{}`: {}\", \
+             ::core::module_path!(), __S1); } }",
+            &[cond, message(&shown, msg)],
+        ),
+    })
 }
 
 pub fn variant_without_attribute() -> TokenStream {

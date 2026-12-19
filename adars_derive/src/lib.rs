@@ -79,8 +79,9 @@ pub fn skip_invariant(_args: TokenStream, item: TokenStream) -> TokenStream {
 /// body, checked each time it is reached.
 ///
 /// `loop_invariant!(cond)` or `loop_invariant!(cond, "message")`. A failed
-/// check panics with the condition's text (and the function name when the
-/// enclosing function has `#[loops]`). Compiled to nothing under
+/// check panics with the condition's text and the function's name when the
+/// enclosing function has `#[loops]`, the module's otherwise. Compiled to
+/// nothing under
 /// `assertion-policy-ignore`.
 #[proc_macro]
 pub fn loop_invariant(input: TokenStream) -> TokenStream {
