@@ -450,8 +450,10 @@ Notes:
   hold when the loop ends. `for` and `while let` loops are not lifted (the
   pattern's variables are not in scope at the head). Kani 0.68's
   `loop_decreases` accepts increasing measures and rejects valid ones, so
-  `loop_variant!` is never emitted to it and is skipped under Kani: termination
-  stays a run-time check.
+  `loop_variant!` is never emitted to it. In a loop that got a loop contract
+  Kani starts each iteration from arbitrary state, so the variant is not
+  checked there; in every other loop Kani unrolls it and checks the variant
+  like any assertion.
 - Crates using the feature should declare `cfg(kani)` in
   `[lints.rust] unexpected_cfgs`, as this crate does.
 

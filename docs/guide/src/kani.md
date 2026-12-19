@@ -631,8 +631,11 @@ The crate needs `#![cfg_attr(kani, feature(stmt_expr_attributes, proc_macro_hygi
 Kani checks the invariant at the loop head, so it must hold when the loop
 exits too. `for` and `while let` loops are not lifted. Do not rely on Kani for
 termination: in 0.68 `loop_decreases` accepts a measure that grows and
-rejects some valid ones (tested), so `loop_variant!` stays a run-time check
-and is dropped under Kani.
+rejects some valid ones (tested), so `loop_variant!` is never handed to it.
+In a loop that got a loop contract Kani starts each iteration from arbitrary
+state, so the variant is not checked there; in every other loop (`for`,
+`while let`, or no leading invariant) Kani unrolls it and checks the variant
+like any assertion.
 
 ## `#[never_panics]` and `#[total]`: no hand-written harness
 

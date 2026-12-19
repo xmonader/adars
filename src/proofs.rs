@@ -334,6 +334,28 @@ fn loop_invariant_on_plain_loop() {
     assert!(sum_loop(n) == n as u64 * 2);
 }
 
+/// A `for` loop is not given a Kani loop contract, so Kani unrolls it and
+/// its `loop_variant!` is still checked.
+#[cfg(feature = "kani-loops")]
+#[adars::loops]
+fn countdown_for(n: u8) -> u8 {
+    let mut left = n;
+    for _ in 0..n {
+        adars::loop_variant!(decreases left);
+        left -= 1;
+    }
+    left
+}
+
+#[cfg(feature = "kani-loops")]
+#[kani::proof]
+#[kani::unwind(6)]
+fn loop_variant_checked_in_unrolled_for() {
+    let n: u8 = kani::any();
+    kani::assume(n < 5);
+    assert!(countdown_for(n) == 0);
+}
+
 // ------------------------------------------------------------- prove!
 
 #[kani::proof]

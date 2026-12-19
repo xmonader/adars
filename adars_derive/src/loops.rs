@@ -84,8 +84,15 @@ struct Cx<'a> {
     counter: usize,
 }
 
-/// The hidden variables of one loop, one per `loop_variant!` in its body.
-type Loop = Vec<String>;
+/// One loop being rewritten.
+#[derive(Default)]
+struct Loop {
+    /// The hidden variables, one per `loop_variant!` in its body.
+    vars: Vec<String>,
+    /// Whether the loop carries a Kani loop contract (`kani-loops`), which
+    /// makes Kani start the body from arbitrary state.
+    lifted: bool,
+}
 
 pub fn expand(args: TokenStream, item: TokenStream) -> Result<TokenStream, String> {
     if !args.is_empty() {
@@ -181,37 +188,41 @@ fn walk(tokens: Tokens, cx: &mut Cx, mut cur: Option<&mut Loop>) -> Result<Token
                         label = out.split_off(n - 3);
                     }
                     let header = walk(tokens[i + 1..j].to_vec(), cx, cur.as_deref_mut())?;
-                    let mut vars = Loop::new();
-                    let inner = walk(body.stream().into_iter().collect(), cx, Some(&mut vars))?;
-                    let mut new_body = Group::new(Delimiter::Brace, stream(inner));
-                    new_body.set_span(body.span());
-                    let mut seg = Tokens::new();
+                    let mut contract = None;
                     if KANI_LOOPS
                         && !IGNORE
                         && kw != "for"
                         && !header.iter().any(|t| is_ident(t, "let"))
                     {
                         let conds = leading_invariants(body.stream().into_iter().collect());
-                        if !conds.is_empty() {
-                            let joined = conds
-                                .into_iter()
-                                .map(|c| q("(__S0)", &[c]))
-                                .reduce(|a, b| q("__S0 && __S1", &[a, b]))
-                                .expect("non-empty");
-                            seg.extend(q(
-                                "#[cfg_attr(kani, ::kani::loop_invariant(__S0))]",
-                                &[joined],
-                            ));
-                        }
+                        contract = conds
+                            .into_iter()
+                            .map(|c| q("(__S0)", &[c]))
+                            .reduce(|a, b| q("__S0 && __S1", &[a, b]));
+                    }
+                    let mut lp = Loop {
+                        vars: Vec::new(),
+                        lifted: contract.is_some(),
+                    };
+                    let inner = walk(body.stream().into_iter().collect(), cx, Some(&mut lp))?;
+                    let mut new_body = Group::new(Delimiter::Brace, stream(inner));
+                    new_body.set_span(body.span());
+                    let mut seg = Tokens::new();
+                    if let Some(joined) = contract {
+                        seg.extend(q(
+                            "#[cfg_attr(kani, ::kani::loop_invariant(__S0))]",
+                            &[joined],
+                        ));
                     }
                     seg.extend(label);
                     seg.push(tokens[i].clone());
                     seg.extend(header);
                     seg.push(TokenTree::Group(new_body));
-                    if vars.is_empty() {
+                    if lp.vars.is_empty() {
                         out.extend(seg);
                     } else {
-                        let decls: String = vars
+                        let decls: String = lp
+                            .vars
                             .iter()
                             .map(|v| {
                                 format!(
@@ -261,7 +272,7 @@ fn strip_path(out: &mut Tokens) {
     }
 }
 
-fn variant_check(args: Tokens, cx: &mut Cx, vars: &mut Loop) -> Result<TokenStream, String> {
+fn variant_check(args: Tokens, cx: &mut Cx, lp: &mut Loop) -> Result<TokenStream, String> {
     let (rest, msg) = split_msg(args);
     let (decreasing, measure) = match rest.split_first() {
         Some((TokenTree::Ident(id), m)) if id.to_string() == "decreases" => (true, m),
@@ -277,7 +288,7 @@ fn variant_check(args: Tokens, cx: &mut Cx, vars: &mut Loop) -> Result<TokenStre
     let measure = stream(measure.iter().cloned());
     let var = format!("__adars_variant_{}", cx.counter);
     cx.counter += 1;
-    vars.push(var.clone());
+    lp.vars.push(var.clone());
     let (op, word) = if decreasing {
         ("<", "decrease")
     } else {
@@ -295,7 +306,7 @@ fn variant_check(args: Tokens, cx: &mut Cx, vars: &mut Loop) -> Result<TokenStre
                if !(__adars_m {op} __adars_p) {{ ::core::panic!(\"{{}}\", __S1); }}
            }} }}"
     );
-    if !KANI_LOOPS {
+    if !lp.lifted {
         return Ok(q(&check, &[measure, message(&text, msg)]));
     }
     // Kani's loop contracts replace the loop body's state with arbitrary
