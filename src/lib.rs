@@ -104,7 +104,9 @@ pub use adars_derive::{BitField, Discrete};
 
 /// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
 #[cfg(feature = "derive")]
-pub use adars_derive::{invariant, loop_invariant, loop_variant, loops, post, pre, skip_invariant};
+pub use adars_derive::{
+    invariant, loop_invariant, loop_variant, loops, never_panics, post, pre, skip_invariant, total,
+};
 
 #[doc(hidden)]
 #[cfg(feature = "derive")]

@@ -14,16 +14,16 @@ use crate::quote::{q, stream};
 
 /// With the `assertion-policy-ignore` feature (Ada's
 /// `pragma Assertion_Policy (Ignore)`), contracts compile to nothing.
-const IGNORE: bool = cfg!(feature = "assertion-policy-ignore");
+pub(crate) const IGNORE: bool = cfg!(feature = "assertion-policy-ignore");
 
 /// With the `kani` feature, contracts are also emitted as Kani function
 /// contracts under `cfg(kani)`.
-const KANI: bool = cfg!(feature = "kani");
+pub(crate) const KANI: bool = cfg!(feature = "kani");
 
 /// Arguments that mark a contract attribute already handled by a sibling's
 /// expansion. It stays on the item, so its import counts as used, and
 /// expands to nothing.
-const CONSUMED: &str = "__adars_consumed";
+pub(crate) const CONSUMED: &str = "__adars_consumed";
 
 /// What a postcondition's `result` becomes. Every `result` in a condition
 /// is renamed to this one identifier with one span, so the binding and its
@@ -31,7 +31,7 @@ const CONSUMED: &str = "__adars_consumed";
 /// expansion (whose `result` token carries a different hygiene context).
 const RET: &str = "__adars_ret";
 
-type Tokens = Vec<TokenTree>;
+pub(crate) type Tokens = Vec<TokenTree>;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -43,22 +43,22 @@ pub enum Kind {
     KaniEnsures,
 }
 
-struct Check {
-    cond: TokenStream,
+pub(crate) struct Check {
+    pub(crate) cond: TokenStream,
     /// The panic message: a string literal, or a `concat!` of literals.
     msg: TokenStream,
 }
 
 /// A function item split around its body.
-struct FnItem {
+pub(crate) struct FnItem {
     /// Every token before the body.
-    head: Tokens,
-    body: Group,
-    name: String,
-    is_async: bool,
-    is_const: bool,
-    params: Group,
-    ret: Option<Tokens>,
+    pub(crate) head: Tokens,
+    pub(crate) body: Group,
+    pub(crate) name: String,
+    pub(crate) is_async: bool,
+    pub(crate) is_const: bool,
+    pub(crate) params: Group,
+    pub(crate) ret: Option<Tokens>,
 }
 
 // ---------------------------------------------------------------- helpers
@@ -80,13 +80,13 @@ fn is_fn_keyword(tokens: &[TokenTree], i: usize) -> bool {
 /// Tracks `<`/`>` nesting in a token sequence. A `>` that ends a `->` arrow
 /// closes nothing.
 #[derive(Default)]
-struct Angles {
-    depth: i32,
+pub(crate) struct Angles {
+    pub(crate) depth: i32,
     prev_dash: bool,
 }
 
 impl Angles {
-    fn step(&mut self, tt: &TokenTree) {
+    pub(crate) fn step(&mut self, tt: &TokenTree) {
         match tt {
             TokenTree::Punct(p) if p.as_char() == '<' => self.depth += 1,
             TokenTree::Punct(p) if p.as_char() == '>' && !self.prev_dash => self.depth -= 1,
@@ -108,7 +108,7 @@ pub(crate) fn is_message_literal(l: &Literal) -> bool {
 }
 
 /// Split `cond` or `cond, "message"` into a check.
-fn split_check(args: TokenStream, kind: Kind, fn_name: &str) -> Result<Check, String> {
+pub(crate) fn split_check(args: TokenStream, kind: Kind, fn_name: &str) -> Result<Check, String> {
     let tokens: Tokens = args.into_iter().collect();
     let label = match kind {
         Kind::Pre => "precondition",
@@ -177,7 +177,7 @@ fn contract_attr(group: &Group) -> Option<(Kind, TokenStream)> {
     Some((kind, args.stream()))
 }
 
-fn is_consumed(args: &TokenStream) -> bool {
+pub(crate) fn is_consumed(args: &TokenStream) -> bool {
     let tokens: Tokens = args.clone().into_iter().collect();
     matches!(tokens.as_slice(), [TokenTree::Ident(i)] if i.to_string() == CONSUMED)
 }
@@ -198,7 +198,7 @@ fn mark_consumed(group: &Group) -> Group {
 /// Split a function item. With `collect`, sibling contract attributes are
 /// gathered (and left in the head marked as consumed), so one expansion
 /// handles them all in order.
-fn split_fn(
+pub(crate) fn split_fn(
     item: TokenStream,
     collect: bool,
 ) -> Result<(FnItem, Vec<(Kind, TokenStream)>), String> {

@@ -347,3 +347,68 @@ fn prove_assertions_and_ghost_history() {
     crate::prove!(n == before + 1, "n counts one step");
     crate::prove!(*steps.get() == 1);
 }
+
+// ------------------------------------------------------------- totality
+//
+// `#[never_panics]` and `#[total]` generate their own harnesses, named
+// `__adars_never_panics_<fn>` and `__adars_total_<fn>`.
+
+/// Saturating clamp: no panic for any input.
+#[adars::never_panics]
+fn clamp_to(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
+}
+
+/// With a precondition, in either attribute order.
+#[adars::never_panics]
+#[adars::pre(b != 0)]
+fn div_before(a: u32, b: u32) -> u32 {
+    a / b
+}
+
+#[adars::pre(b != 0)]
+#[adars::never_panics]
+fn div_after(a: u32, b: u32) -> u32 {
+    a / b
+}
+
+/// Terminates: the loop runs at most 8 times.
+#[adars::total(unwind = 9)]
+fn digit_sum(mut n: u8) -> u32 {
+    let mut s = 0u32;
+    while n > 0 {
+        s += (n % 10) as u32;
+        n /= 10;
+    }
+    s
+}
+
+#[derive(kani::Arbitrary)]
+struct Counter {
+    n: u8,
+}
+
+#[adars::invariant(self.n < 200)]
+impl Counter {
+    #[adars::never_panics(assoc)]
+    pub fn new(n: u8) -> Self {
+        Counter { n: n % 200 }
+    }
+
+    #[adars::never_panics]
+    #[adars::pre(self.n < 199)]
+    pub fn bump(&mut self) {
+        self.n += 1;
+    }
+
+    #[adars::total]
+    pub fn get(&self) -> u8 {
+        self.n
+    }
+}

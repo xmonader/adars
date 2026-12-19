@@ -9,6 +9,7 @@ mod layout;
 mod loops;
 mod pretty;
 mod quote;
+mod totality;
 
 /// Precondition: Ada's `with Pre => Cond`. Checked when the function is
 /// entered, before its body runs.
@@ -40,6 +41,30 @@ pub fn post(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
     contracts::expand_invariant(args, item).unwrap_or_else(|e| quote::error(&e))
+}
+
+/// Promise that the function never panics, and have Kani prove it.
+///
+/// Without the `kani` feature the function is left untouched: the promise is
+/// documentation. With it, a `#[kani::proof]` harness named
+/// `__adars_never_panics_<fn>` is generated under `cfg(kani)`; see the
+/// README. Options: `assoc` (an associated function without a receiver),
+/// `manual` (promise only; no harness).
+#[proc_macro_attribute]
+pub fn never_panics(args: TokenStream, item: TokenStream) -> TokenStream {
+    totality::expand(totality::Promise::NeverPanics, args, item)
+        .unwrap_or_else(|e| quote::error(&e))
+}
+
+/// Promise that the function never panics and always terminates, and have
+/// Kani prove both within its unwind bound.
+///
+/// Like [`never_panics`], with the harness `__adars_total_<fn>` and the
+/// option `unwind = N`, which becomes `#[kani::unwind(N)]`. Termination is
+/// proved only within that bound.
+#[proc_macro_attribute]
+pub fn total(args: TokenStream, item: TokenStream) -> TokenStream {
+    totality::expand(totality::Promise::Total, args, item).unwrap_or_else(|e| quote::error(&e))
 }
 
 /// Opt a `pub` method out of the `#[invariant]` check on its impl block,

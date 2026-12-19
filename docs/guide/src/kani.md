@@ -634,6 +634,73 @@ termination: in 0.68 `loop_decreases` accepts a measure that grows and
 rejects some valid ones (tested), so `loop_variant!` stays a run-time check
 and is dropped under Kani.
 
+## `#[never_panics]` and `#[total]`: no hand-written harness
+
+After Rattle's attributes of the same names, and SPARK's proof of the
+absence of run-time errors: `#[never_panics]` promises that a function
+cannot panic, and `#[total]` that it cannot panic and also terminates.
+Without the `kani` feature they cost nothing and change nothing (the
+function is emitted as written, as is also the case under
+`assertion-policy-ignore`), so they are a documented promise. With the
+feature, Kani checks the promise: no overflow, division by zero,
+out-of-bounds index, `unwrap` on `None` or failed `assert!`, for every
+input that satisfies the preconditions.
+
+```rust,ignore
+#[adars::never_panics]
+fn clamp_to(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+#[adars::total(unwind = 9)]
+#[adars::pre(n < 100)]
+fn digit_sum(mut n: u8) -> u32 {
+    let mut s = 0;
+    while n > 0 { s += (n % 10) as u32; n /= 10; }
+    s
+}
+```
+
+```text
+cargo kani --features kani -Z function-contracts --harness __adars_never_panics_clamp_to
+```
+
+Under `cfg(kani)` each attribute adds, next to the function, a helper with
+the function's own parameter list that assumes the `#[pre]` conditions (and
+invariant) and makes the call, and a `#[kani::proof]` harness that builds
+every argument with `kani::any()` and calls the helper. Harness names are
+predictable: `__adars_never_panics_<fn>` and `__adars_total_<fn>`; Kani
+reports them with their module (and type, for methods) as a prefix, and
+`--harness` matches by substring.
+
+- The attributes work in either order with `#[pre]`, `#[post]` and
+  `#[invariant]` (on the impl block). A violated `#[post]` is a panic, so it
+  fails the proof too. Unlike `proof_for_contract`, no `kani::modifies` is
+  needed.
+- By-value arguments need `T: kani::Arbitrary`; `&T` and `&mut T` are built
+  from a local `T`; `self`, `&self` and `&mut self` from
+  `Self: kani::Arbitrary` (for example `#[derive(kani::Arbitrary)]`). The
+  harness of a method is an associated function in the same `impl`.
+- A function in an `impl` block that has no receiver needs
+  `#[never_panics(assoc)]`, so the harness calls it as `Self::f`.
+- With the `kani` feature, a generic or `async` function, an `impl Trait`,
+  `dyn` or slice or `str` argument, or a destructuring parameter is a
+  compile error: the harness cannot invent such a value. Write
+  `#[never_panics(manual)]` to keep the promise and write the harness
+  yourself.
+- `#[total]` is `#[never_panics]` plus termination. Kani is a bounded model
+  checker: with its unwinding assertions (on by default) a proof that
+  completes shows that every loop and recursion finishes within the
+  unwind bound. `#[total(unwind = N)]` becomes `#[kani::unwind(N)]`. This is
+  termination within the bound explored, not a general termination proof;
+  a loop that can run longer than `N` fails the proof with an "unwinding
+  assertion", whether or not it would terminate eventually. Without
+  `unwind`, Kani does not stop on an unbounded loop.
+- `#[total]` includes `#[never_panics]`: with both on a function only the
+  `total` harness is generated.
+
+Every example here was run with Kani 0.68: `clamp_to`, `digit_sum` and a method on a type with an invariant verify, while a function that divides by an unchecked `b`, indexes an array with an unchecked `i`, or loops past its `unwind` bound makes `cargo kani` report `VERIFICATION:- FAILED`.
+
 ## Daily workflow
 
 A few habits that save time:

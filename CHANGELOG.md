@@ -20,6 +20,13 @@ uses [Semantic Versioning](https://semver.org/).
   contracts, compiled out by `assertion-policy-ignore` and proved by Kani.
 - `Ghost<T>` and `ghost!`: state for contracts and proofs only, zero-sized
   under `assertion-policy-ignore`; reads exist only when contracts are on.
+- `#[never_panics]` and `#[total]` (after Rattle): promise that a function
+  cannot panic, or cannot panic and terminates. No cost and no change without
+  the `kani` feature; with it, a `#[kani::proof]` harness
+  (`__adars_never_panics_<fn>`, `__adars_total_<fn>`) is generated that
+  builds every argument with `kani::any()`, assumes the `#[pre]` conditions
+  and calls the function. `#[total(unwind = N)]` maps to `#[kani::unwind(N)]`
+  (termination within the unwind bound). `assoc` and `manual` options.
 
 ## [0.1.2] - 2026-12-13
 
