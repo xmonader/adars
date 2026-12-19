@@ -916,8 +916,8 @@ that needs memory of the previous iteration, put `#[loops]` on the function:
 it gives each loop a hidden local for the previous measure. A measure is any
 `PartialOrd + Clone` value. Without the attribute `loop_variant!` is a
 compile error. Loops may nest and use `break`, `continue` and labels; the
-attribute also finds loops inside blocks and closures-free expressions such
-as `let x = loop { .. }`. `for` and `while let` work too.
+attribute also finds loops nested in blocks and in expressions such as
+`let x = loop { .. }`. `for` and `while let` work too.
 
 ```rust
 use adars::loops;
