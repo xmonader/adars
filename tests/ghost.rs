@@ -82,3 +82,25 @@ fn ghost_api() {
     assert_eq!(g.into_inner(), 6);
     assert_eq!(std::mem::size_of::<Ghost<u64>>(), 8);
 }
+
+/// `prove!` must not pick up a user's own `panic!` or `stringify!`.
+mod shadowed_std_macros {
+    #[allow(unused_macros)]
+    macro_rules! panic {
+        ($($t:tt)*) => {
+            ()
+        };
+    }
+    #[allow(unused_macros)]
+    macro_rules! stringify {
+        ($($t:tt)*) => {
+            "shadowed"
+        };
+    }
+
+    #[test]
+    #[should_panic(expected = "assertion failed in `ghost::shadowed_std_macros`: 1 + 1 == 3")]
+    fn prove_uses_core_macros() {
+        adars::prove!(1 + 1 == 3);
+    }
+}

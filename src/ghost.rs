@@ -24,22 +24,22 @@ macro_rules! prove {
         #[cfg(kani)]
         ::kani::assert(
             $cond,
-            concat!("assertion failed: ", stringify!($cond), " ", $msg),
+            ::core::concat!("assertion failed: ", ::core::stringify!($cond), " ", $msg),
         );
         #[cfg(not(kani))]
         if !($cond) {
             let msg: &str = $msg;
             if msg.is_empty() {
-                panic!(
+                ::core::panic!(
                     "assertion failed in `{}`: {}",
-                    module_path!(),
-                    stringify!($cond)
+                    ::core::module_path!(),
+                    ::core::stringify!($cond)
                 );
             } else {
-                panic!(
+                ::core::panic!(
                     "assertion failed in `{}`: {} ({})",
-                    module_path!(),
-                    stringify!($cond),
+                    ::core::module_path!(),
+                    ::core::stringify!($cond),
                     msg
                 );
             }
