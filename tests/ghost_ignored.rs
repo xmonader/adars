@@ -30,3 +30,15 @@ fn ghost_is_zero_sized_and_inert() {
     assert_eq!(hits.get(), 0);
     assert_eq!(g, Ghost::default());
 }
+
+/// `new` and `set` get their argument evaluated, so it must be dropped,
+/// not leaked.
+#[test]
+fn new_and_set_drop_their_argument() {
+    use std::rc::Rc;
+    let shared = Rc::new(());
+    let mut g = Ghost::new(Rc::clone(&shared));
+    assert_eq!(Rc::strong_count(&shared), 1);
+    g.set(Rc::clone(&shared));
+    assert_eq!(Rc::strong_count(&shared), 1);
+}

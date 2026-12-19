@@ -107,7 +107,7 @@ pub struct Ghost<T> {
 impl<T> Ghost<T> {
     /// Wraps a value.
     #[must_use]
-    pub const fn new(value: T) -> Self {
+    pub fn new(value: T) -> Self {
         Ghost { value }
     }
     /// Builds the value with `f`; `f` is not called under
@@ -141,8 +141,8 @@ impl<T> Ghost<T> {
 impl<T> Ghost<T> {
     /// Drops the value: a ghost holds nothing under the ignore policy.
     #[must_use]
-    pub const fn new(value: T) -> Self {
-        core::mem::forget(value);
+    pub fn new(value: T) -> Self {
+        drop(value);
         Ghost { value: PhantomData }
     }
     /// Does not call `f`.
