@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.3] - 2026-12-19
 
 ### Added
 
@@ -29,6 +29,13 @@ uses [Semantic Versioning](https://semver.org/).
   (termination within the unwind bound). `assoc` and `manual` options. A
   function the harness cannot call (generic, `async`, `unsafe`, unsized
   arguments) is an error only under `cargo kani`.
+
+### Changed
+
+- CI runs `scripts/check.sh`, so it checks exactly what the local gate
+  checks (it had skipped the serde tests).
+- The website covers loop contracts, `prove!`, `Ghost` and
+  `#[never_panics]` / `#[total]`.
 
 ## [0.1.2] - 2026-12-13
 
