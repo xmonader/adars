@@ -212,3 +212,86 @@ fn two_variants() {
 fn several_variants_in_one_loop() {
     two_variants();
 }
+
+// ------------------------------------------- with the other contracts
+
+/// `#[loops]` outside the contract attributes: they expand first and
+/// rewrite the body, and the loops must still be found.
+#[loops]
+#[adars::pre(n < 100)]
+#[adars::post(result == n)]
+fn count_outer(n: u32, stuck: bool) -> u32 {
+    let mut i = 0;
+    while i < n {
+        loop_variant!(decreases n - i);
+        if !stuck {
+            i += 1;
+        }
+    }
+    i
+}
+
+/// `#[loops]` inside: it expands first.
+#[adars::pre(n < 100)]
+#[adars::post(result == n)]
+#[loops]
+fn count_inner(n: u32, stuck: bool) -> u32 {
+    let mut i = 0;
+    while i < n {
+        loop_variant!(decreases n - i);
+        if !stuck {
+            i += 1;
+        }
+    }
+    i
+}
+
+#[test]
+fn loops_compose_with_pre_and_post_in_both_orders() {
+    for f in [count_outer, count_inner] {
+        assert_eq!(f(5, false), 5);
+        assert!(panic_msg(move || f(100, false)).starts_with("precondition failed"));
+        assert!(panic_msg(move || f(3, true)).contains("n - i did not strictly decrease"));
+    }
+}
+
+pub struct Tally {
+    total: u64,
+    cap: u64,
+}
+
+#[adars::invariant(self.total <= self.cap)]
+impl Tally {
+    pub fn new(cap: u64) -> Self {
+        Tally { total: 0, cap }
+    }
+
+    /// Adds `1` for each step, up to the cap.
+    #[loops]
+    pub fn add_steps(&mut self, steps: u64) {
+        let mut left = steps;
+        while left > 0 && self.total < self.cap {
+            loop_invariant!(self.total <= self.cap);
+            loop_variant!(decreases left);
+            self.total += 1;
+            left -= 1;
+        }
+    }
+
+    /// Breaks the invariant: the check on return must still run.
+    #[loops]
+    pub fn overfill(&mut self) {
+        for _ in 0..=self.cap {
+            self.total += 1;
+        }
+    }
+}
+
+#[test]
+fn loops_compose_with_invariant() {
+    let mut t = Tally::new(3);
+    t.add_steps(10);
+    assert_eq!(t.total, 3);
+    let m = panic_msg(move || Tally::new(2).overfill());
+    assert!(m.contains("invariant"), "{m}");
+}
