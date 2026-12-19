@@ -1,7 +1,7 @@
 # Ghost state and `prove!`
 
 `prove!(cond)` is Ada's `pragma Assert`: a check in the middle of a body.
-It panics like a contract (`assertion failed in `module`: cond (message)`),
+It panics like a contract (``assertion failed in `module`: cond (message)``),
 compiles to nothing (the condition is type-checked, not run) under
 `assertion-policy-ignore`, and under `cfg(kani)` becomes `kani::assert`, so
 Kani proves it for every input.
@@ -30,7 +30,7 @@ impl Counter {
         Counter { n: 0, history: Ghost::from_fn(Vec::new) }
     }
 
-    #[post(self.history.get().len() == old(self.history.clone()).get().len() + 1)]
+    #[post(self.history.get().len() == old(self.history.get().len()) + 1)]
     pub fn bump(&mut self) {
         self.n += 1;
         let n = self.n;
@@ -43,7 +43,7 @@ let mut c = Counter::new();
 c.bump();
 ```
 
-`Ghost<T>` implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `Hash` (when
+`Ghost<T>` implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `Eq`, `Hash` (when
 `T` does; all ghosts compare equal when ignored) and `kani::Arbitrary`.
 `prove!` and `ghost!` are declarative macros, so they test `cfg(kani)` in
 your crate (correct, it is a global cfg), while the ignore policy is chosen

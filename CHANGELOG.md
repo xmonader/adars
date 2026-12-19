@@ -26,7 +26,9 @@ uses [Semantic Versioning](https://semver.org/).
   (`__adars_never_panics_<fn>`, `__adars_total_<fn>`) is generated that
   builds every argument with `kani::any()`, assumes the `#[pre]` conditions
   and calls the function. `#[total(unwind = N)]` maps to `#[kani::unwind(N)]`
-  (termination within the unwind bound). `assoc` and `manual` options.
+  (termination within the unwind bound). `assoc` and `manual` options. A
+  function the harness cannot call (generic, `async`, `unsafe`, unsized
+  arguments) is an error only under `cargo kani`.
 
 ## [0.1.2] - 2026-12-13
 
