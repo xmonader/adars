@@ -953,6 +953,19 @@ loop invariant failed in `binary_search`: lo <= hi && hi <= v.len()
 loop variant failed in `binary_search`: hi - lo did not strictly decrease
 ```
 
+Forgetting `#[loops]` is caught at compile time ("`loop_variant!`
+remembers the previous iteration's value, so the enclosing function needs
+the `#[adars::loops]` attribute"):
+
+```rust,compile_fail
+fn countdown(mut n: u32) {
+    while n > 0 {
+        adars::loop_variant!(decreases n);
+        n -= 1;
+    }
+}
+```
+
 `assertion-policy-ignore` compiles both to nothing. A `loop_variant!` is
 checked where it stands, so put it first in the body, as above, for a
 measure of the whole iteration. With `kani-loops` (see below) an invariant
