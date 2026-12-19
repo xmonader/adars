@@ -285,6 +285,55 @@ fn open_establishes_the_invariant() {
     let _ = Account::open(kani::any());
 }
 
+// ------------------------------------------------------------- loops
+//
+// With the `kani-loops` feature, the leading `loop_invariant!` of a `while`
+// or `loop` becomes a Kani loop contract, so the loop is proved for any number
+// of iterations, not an unrolled bound. Run with
+// `cargo kani --features kani-loops -Z function-contracts -Z loop-contracts`.
+
+#[cfg(feature = "kani-loops")]
+#[adars::loops]
+fn count_to(n: u32) -> u32 {
+    let mut i = 0;
+    while i < n {
+        adars::loop_invariant!(i <= n);
+        adars::loop_variant!(decreases n - i);
+        i += 1;
+    }
+    i
+}
+
+#[cfg(feature = "kani-loops")]
+#[kani::proof]
+fn loop_invariant_proves_unbounded_loop() {
+    let n: u32 = kani::any();
+    assert!(count_to(n) == n);
+}
+
+#[cfg(feature = "kani-loops")]
+#[adars::loops]
+fn sum_loop(n: u32) -> u64 {
+    let mut i = 0u32;
+    let mut s = 0u64;
+    loop {
+        adars::loop_invariant!(i <= n && s == i as u64 * 2);
+        if i >= n {
+            break;
+        }
+        i += 1;
+        s += 2;
+    }
+    s
+}
+
+#[cfg(feature = "kani-loops")]
+#[kani::proof]
+fn loop_invariant_on_plain_loop() {
+    let n: u32 = kani::any();
+    assert!(sum_loop(n) == n as u64 * 2);
+}
+
 // ------------------------------------------------------------- prove!
 
 #[kani::proof]

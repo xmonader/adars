@@ -63,11 +63,11 @@ struct FnItem {
 
 // ---------------------------------------------------------------- helpers
 
-fn is_ident(tt: &TokenTree, s: &str) -> bool {
+pub(crate) fn is_ident(tt: &TokenTree, s: &str) -> bool {
     matches!(tt, TokenTree::Ident(i) if i.to_string() == s)
 }
 
-fn is_punct(tt: &TokenTree, c: char) -> bool {
+pub(crate) fn is_punct(tt: &TokenTree, c: char) -> bool {
     matches!(tt, TokenTree::Punct(p) if p.as_char() == c)
 }
 
@@ -96,13 +96,13 @@ impl Angles {
     }
 }
 
-fn str_lit(s: &str) -> TokenStream {
+pub(crate) fn str_lit(s: &str) -> TokenStream {
     stream([TokenTree::Literal(Literal::string(s))])
 }
 
 /// Whether a literal token is a string literal usable as a message:
 /// `"..."` or a raw string `r"..."` / `r#"..."#`.
-fn is_message_literal(l: &Literal) -> bool {
+pub(crate) fn is_message_literal(l: &Literal) -> bool {
     let s = l.to_string();
     s.starts_with('"') || s.starts_with("r\"") || s.starts_with("r#")
 }

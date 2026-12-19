@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Loop invariants and variants (Ada's `pragma Loop_Invariant` and
+  `pragma Loop_Variant`): `loop_invariant!(cond)` checks a condition each
+  time a loop body reaches it; `#[loops]` on a function enables
+  `loop_variant!(decreases m)` / `(increases m)`, which checks that the
+  measure moves strictly between iterations. Both compile to nothing under
+  `assertion-policy-ignore`.
+- `kani-loops` feature: leading `loop_invariant!`s of `while`/`loop` loops
+  also become Kani loop contracts (`-Z loop-contracts`).
 - `prove!` (Ada's `pragma Assert`): an in-body assertion checked like the
   contracts, compiled out by `assertion-policy-ignore` and proved by Kani.
 - `Ghost<T>` and `ghost!`: state for contracts and proofs only, zero-sized

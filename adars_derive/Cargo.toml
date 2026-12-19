@@ -18,3 +18,5 @@ proc-macro = true
 assertion-policy-ignore = []
 # Also emit contracts as Kani function contracts under `cfg(kani)`.
 kani = []
+# Also emit leading `loop_invariant!`s as Kani loop contracts (needs `-Z loop-contracts`).
+kani-loops = ["kani"]

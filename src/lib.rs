@@ -7,6 +7,11 @@
     clippy::missing_panics_doc,
     clippy::missing_errors_doc
 )]
+// Kani loop contracts are attributes on loops.
+#![cfg_attr(
+    all(kani, feature = "kani-loops"),
+    feature(stmt_expr_attributes, proc_macro_hygiene)
+)]
 #![doc = include_str!("../README.md")]
 
 // Every Rust example in the guide (docs/guide) runs as a doctest, so the
@@ -99,7 +104,7 @@ pub use adars_derive::{BitField, Discrete};
 
 /// Contracts: Ada's `Pre`, `Post` and `Type_Invariant` aspects.
 #[cfg(feature = "derive")]
-pub use adars_derive::{invariant, post, pre, skip_invariant};
+pub use adars_derive::{invariant, loop_invariant, loop_variant, loops, post, pre, skip_invariant};
 
 #[doc(hidden)]
 #[cfg(feature = "derive")]

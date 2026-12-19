@@ -386,6 +386,18 @@ Notes:
 - Kani hands the result over by reference. When a postcondition only reads
   through it (`result.x`, `result[i]`) the reference is used; otherwise the
   result is cloned, so its type must be `Clone` under Kani.
+- With the `kani-loops` feature (which includes `kani`) the `loop_invariant!`
+  statements that start the body of a `while` or `loop` in a `#[loops]`
+  function also become `kani::loop_invariant` contracts, so Kani proves the
+  loop for any number of iterations instead of an unrolled bound. Run with
+  `cargo kani --features kani-loops -Z function-contracts -Z loop-contracts`
+  and add `#![cfg_attr(kani, feature(stmt_expr_attributes, proc_macro_hygiene))]`
+  to the crate. Kani checks the invariant at the loop head, so it must also
+  hold when the loop ends. `for` and `while let` loops are not lifted (the
+  pattern's variables are not in scope at the head). Kani 0.68's
+  `loop_decreases` accepts increasing measures and rejects valid ones, so
+  `loop_variant!` is never emitted to it and is skipped under Kani: termination
+  stays a run-time check.
 - Crates using the feature should declare `cfg(kani)` in
   `[lints.rust] unexpected_cfgs`, as this crate does.
 

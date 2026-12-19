@@ -599,6 +599,41 @@ experimental *loop contracts* feature that proves a loop for any number of
 iterations from a loop invariant; it is outside this chapter, and its
 status is in Kani's own documentation.
 
+## Loop contracts
+
+`unwind` proves a loop only up to a bound. With the `kani-loops` feature,
+a `loop_invariant!` that starts the body of a `while` or `loop` in a
+`#[loops]` function is also handed to Kani as a loop contract, and Kani
+proves the loop for every number of iterations:
+
+```rust,ignore
+#[adars::loops]
+fn count_to(n: u32) -> u32 {
+    let mut i = 0;
+    while i < n {
+        adars::loop_invariant!(i <= n);
+        i += 1;
+    }
+    i
+}
+
+#[kani::proof]
+fn count_to_is_n() {
+    assert!(count_to(kani::any()) == n);
+}
+```
+
+```text
+cargo kani --features kani-loops -Z function-contracts -Z loop-contracts
+```
+
+The crate needs `#![cfg_attr(kani, feature(stmt_expr_attributes, proc_macro_hygiene))]`.
+Kani checks the invariant at the loop head, so it must hold when the loop
+exits too. `for` and `while let` loops are not lifted. Do not rely on Kani for
+termination: in 0.68 `loop_decreases` accepts a measure that grows and
+rejects some valid ones (tested), so `loop_variant!` stays a run-time check
+and is dropped under Kani.
+
 ## Daily workflow
 
 A few habits that save time:

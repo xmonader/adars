@@ -6,6 +6,7 @@ use proc_macro::{Delimiter, TokenStream, TokenTree};
 
 mod contracts;
 mod layout;
+mod loops;
 mod pretty;
 mod quote;
 
@@ -47,6 +48,41 @@ pub fn invariant(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn skip_invariant(_args: TokenStream, item: TokenStream) -> TokenStream {
     item
+}
+
+/// Loop invariant: Ada's `pragma Loop_Invariant`. A statement inside a loop
+/// body, checked each time it is reached.
+///
+/// `loop_invariant!(cond)` or `loop_invariant!(cond, "message")`. A failed
+/// check panics with the condition's text (and the function name when the
+/// enclosing function has `#[loops]`). Compiled to nothing under
+/// `assertion-policy-ignore`.
+#[proc_macro]
+pub fn loop_invariant(input: TokenStream) -> TokenStream {
+    loops::invariant_check(input, None).unwrap_or_else(|e| quote::error(&e))
+}
+
+/// Loop variant: Ada's `pragma Loop_Variant`. Only valid inside a function
+/// marked `#[loops]`, which rewrites it; anywhere else it is a compile error.
+///
+/// `loop_variant!(decreases EXPR)` or `loop_variant!(increases EXPR)`, with an
+/// optional `, "message"`.
+#[proc_macro]
+pub fn loop_variant(_input: TokenStream) -> TokenStream {
+    loops::variant_without_attribute()
+}
+
+/// Enables `loop_variant!` (and names the function in `loop_invariant!`
+/// failures) in the loops of the function it is attached to.
+///
+/// Each `loop_variant!(decreases m)` / `(increases m)` statement checks that
+/// the measure `m` moved strictly since the previous time the statement was
+/// reached in the same loop; the first time it only records. The measure
+/// needs `PartialOrd + Clone`. Nested loops work, and `break`/`continue`
+/// need nothing special.
+#[proc_macro_attribute]
+pub fn loops(args: TokenStream, item: TokenStream) -> TokenStream {
+    loops::expand(args, item).unwrap_or_else(|e| quote::error(&e))
 }
 
 /// Internal: an invariant's entry condition for Kani, merged by a sibling

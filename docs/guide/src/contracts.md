@@ -905,6 +905,60 @@ let msg = std::panic::catch_unwind(|| C { v: 0 }.bump())
 assert_eq!(msg, "type invariant of `C` violated on exit from `bump`: self.v < 10");
 ```
 
+## Loop invariants and variants
+
+Ada's `pragma Loop_Invariant` and `pragma Loop_Variant`. Inside a loop body,
+`loop_invariant!(cond)` (or `loop_invariant!(cond, "message")`) is checked
+each time it is reached. `loop_variant!(decreases m)` or `(increases m)`
+checks that the measure `m` moved strictly since the previous time it was
+reached in that loop, so the loop makes progress and terminates. Because
+that needs memory of the previous iteration, put `#[loops]` on the function:
+it gives each loop a hidden local for the previous measure. A measure is any
+`PartialOrd + Clone` value. Without the attribute `loop_variant!` is a
+compile error. Loops may nest and use `break`, `continue` and labels; the
+attribute also finds loops inside blocks and closures-free expressions such
+as `let x = loop { .. }`. `for` and `while let` work too.
+
+```rust
+use adars::loops;
+
+/// `loop_variant!` and `loop_invariant!` are rewritten by `#[loops]`,
+/// so they need no import.
+#[loops]
+fn binary_search(v: &[i32], key: i32) -> Option<usize> {
+    let (mut lo, mut hi) = (0, v.len());
+    while lo < hi {
+        adars::loop_invariant!(lo <= hi && hi <= v.len());
+        adars::loop_variant!(decreases hi - lo);
+        let mid = lo + (hi - lo) / 2;
+        if v[mid] == key {
+            return Some(mid);
+        } else if v[mid] < key {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    None
+}
+
+assert_eq!(binary_search(&[1, 3, 5, 7], 5), Some(2));
+assert_eq!(binary_search(&[1, 3, 5, 7], 4), None);
+```
+
+A failure panics like the other contracts:
+
+```text
+loop invariant failed in `binary_search`: lo <= hi && hi <= v.len()
+loop variant failed in `binary_search`: hi - lo did not strictly decrease
+```
+
+`assertion-policy-ignore` compiles both to nothing. A `loop_variant!` is
+checked where it stands, so put it first in the body, as above, for a
+measure of the whole iteration. With `kani-loops` (see below) an invariant
+that starts a `while` or `loop` body is also given to Kani as a loop
+contract.
+
 ## What code is generated
 
 There is no magic: the attributes rewrite your function into ordinary
@@ -1365,6 +1419,8 @@ The [Alternatives](alternatives.md) chapter sets out the wider picture.
 | `old(e)` | `e` as it was on entry, cloned, inside `#[post]` | |
 | `#[invariant(c)]` | on an inherent `impl`: `c` over `self` holds on exit | ``type invariant of `T` violated on exit from `m`: c`` |
 | `#[skip_invariant]` | opt a `pub` method out of the check | |
+| `loop_invariant!(c)` | inside a loop: `c` holds each time it is reached | ``loop invariant failed in `f`: c`` |
+| `#[loops]` + `loop_variant!(decreases m)` | `m` strictly decreases (or `increases`) between visits | ``loop variant failed in `f`: m did not strictly decrease`` |
 | `assertion-policy-ignore` | feature: every contract compiles to nothing | |
 
 Order on one function: all `#[pre]`, then `old` captures, then the body,

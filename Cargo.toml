@@ -35,6 +35,11 @@ assertion-policy-ignore = ["adars_derive?/assertion-policy-ignore"]
 # it: `kani = ["adars/kani"]`). Off by default, so
 # ordinary builds see no `cfg(kani)` attributes at all.
 kani = ["derive", "adars_derive/kani"]
+# Also emit the leading `loop_invariant!`s of `#[loops]` functions as Kani loop
+# contracts: `cargo kani --features kani-loops -Z function-contracts
+# -Z loop-contracts`. The crate under proof needs
+# `#![cfg_attr(kani, feature(stmt_expr_attributes, proc_macro_hygiene))]`.
+kani-loops = ["kani", "adars_derive/kani-loops"]
 # `Serialize` and `Deserialize` for the ranged, modular, decimal and distinct
 # types and `DArray`, with every value checked on the way in. Works without
 # `std`. Pulls in `serde` (without its derive), the only optional dependency.

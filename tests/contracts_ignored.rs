@@ -24,3 +24,19 @@ fn contracts_are_not_checked() {
     assert_eq!(identity(1), 1);
     let _ = Never::make();
 }
+
+#[adars::loops]
+fn loops_are_not_checked() -> u32 {
+    let mut n = 0;
+    while n < 3 {
+        adars::loop_invariant!(n > 100);
+        adars::loop_variant!(decreases n);
+        n += 1;
+    }
+    n
+}
+
+#[test]
+fn loop_checks_are_not_checked() {
+    assert_eq!(loops_are_not_checked(), 3);
+}
