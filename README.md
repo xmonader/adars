@@ -506,9 +506,13 @@ reports them with their module (and type, for methods) as a prefix, and
   harness of a method is an associated function in the same `impl`.
 - A function in an `impl` block that has no receiver needs
   `#[never_panics(assoc)]`, so the harness calls it as `Self::f`.
-- With the `kani` feature, a generic or `async` function, an `impl Trait`,
-  `dyn` or slice or `str` argument, or a destructuring parameter is a
-  compile error: the harness cannot invent such a value. Write
+- A generic, `async` or `unsafe` function, an `impl Trait`, `dyn`, slice or
+  `str` argument, or a destructuring parameter is a compile error under
+  `cargo kani`: the harness cannot invent such a value or call such a
+  function. Ordinary builds, `--features kani` included, are not affected.
+  A method of a generic `impl` block is not detected (the attribute cannot
+  see the block's parameters) and fails under Kani with
+  "`Type<T>: kani::Arbitrary` is not satisfied". In all these cases write
   `#[never_panics(manual)]` to keep the promise and write the harness
   yourself.
 - `#[total]` is `#[never_panics]` plus termination. Kani is a bounded model

@@ -4,9 +4,16 @@
 
 use adars::{invariant, never_panics, post, pre, total};
 
+/// Not `i32::clamp`, which panics when `lo > hi`.
 #[never_panics]
 fn clamp_to(x: i32, lo: i32, hi: i32) -> i32 {
-    x.clamp(lo, hi)
+    if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
 }
 
 #[never_panics]
@@ -126,4 +133,31 @@ fn other_contracts_still_checked_in_both_orders() {
 #[test]
 fn async_manual_compiles() {
     drop(later(1));
+}
+
+// Functions the harness cannot call. They are a compile error only under
+// `cargo kani`; every other build, `--features kani` included, accepts them.
+#[never_panics]
+fn generic_identity<T: Copy>(x: T) -> T {
+    x
+}
+
+#[never_panics]
+async fn async_identity(x: u8) -> u8 {
+    x
+}
+
+/// # Safety
+/// None needed; this only checks that the attribute accepts `unsafe fn`.
+#[never_panics]
+unsafe fn unsafe_identity(x: u8) -> u8 {
+    x
+}
+
+#[test]
+fn unprovable_functions_still_compile_and_run() {
+    assert_eq!(generic_identity(3u16), 3);
+    drop(async_identity(1));
+    // SAFETY: `unsafe_identity` has no safety conditions.
+    assert_eq!(unsafe { unsafe_identity(4) }, 4);
 }

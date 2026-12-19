@@ -20,6 +20,9 @@ step "clippy (deny warnings)"
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --features assertion-policy-ignore -- -D warnings
 cargo clippy --workspace --all-targets --features serde -- -D warnings
+# `kani-loops` turns on `kani`: the expansions Kani sees must compile in a
+# normal build too.
+cargo clippy --workspace --all-targets --features kani-loops -- -D warnings
 
 step "tests: default features"
 cargo test --workspace
@@ -27,6 +30,9 @@ cargo test --workspace
 step "tests: contracts compiled out"
 cargo test --features assertion-policy-ignore --test contracts_ignored --test ghost_ignored
 cargo test --features assertion-policy-ignore --test totality
+
+step "tests: Kani expansions in an ordinary build"
+cargo test --features kani-loops --test totality --test loops --test contracts
 
 step "tests: serde (with its guide chapter)"
 cargo test --features serde --test serde

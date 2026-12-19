@@ -313,6 +313,12 @@ fn harness(
             "#[{label}] cannot build a proof harness for async fn `{name}`; mark it `manual`"
         ));
     }
+    if f.head.iter().any(|t| is_ident(t, "unsafe")) {
+        return Err(format!(
+            "#[{label}] cannot build a proof harness for unsafe fn `{name}`: its callers must \
+             uphold conditions the harness does not know; mark it `manual`"
+        ));
+    }
     // Generics: the token after `fn name`.
     let at = (0..f.head.len())
         .position(|i| {
@@ -424,7 +430,15 @@ pub fn expand(
         // `total` proves everything `never_panics` does.
         if !other {
             let conds = preconditions(&f.head, &f.name)?;
-            extra = harness(promise, &f, &opts, &conds)?;
+            // A function the harness cannot call is reported only when Kani
+            // runs: `cargo build --features kani` (clippy, docs, tests of
+            // a crate forwarding the feature) still compiles.
+            extra = harness(promise, &f, &opts, &conds).unwrap_or_else(|e| {
+                q(
+                    "#[cfg(kani)] ::core::compile_error! { __S0 }",
+                    &[crate::contracts::str_lit(&e)],
+                )
+            });
         }
     }
     let mut out = f.head;
