@@ -65,7 +65,7 @@ for arg in "$@"; do
             step "Kani"
             CARGO_TARGET_DIR="$PWD/target/kani" cargo kani --features kani -Z function-contracts
             CARGO_TARGET_DIR="$PWD/target/kani" cargo kani --features kani-loops \
-                -Z function-contracts -Z loop-contracts --harness proofs::loop_invariant
+                -Z function-contracts -Z loop-contracts --harness proofs::loop_
             ;;
         *) echo "unknown option $arg" >&2; exit 2 ;;
     esac
